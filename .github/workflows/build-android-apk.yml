@@ -26,13 +26,14 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Ensure Android Gradle wrapper and launcher icons exist
+      - name: Ensure Android Gradle wrapper, AGP template, and launcher icons exist
         run: |
           if [ ! -f android/gradlew ] || [ ! -d android/app/src/main/res/mipmap-hdpi ]; then
             flutter create --platforms=android --org com.dtubazaar /tmp/dtu_tmpl
             cp -n /tmp/dtu_tmpl/android/gradlew android/gradlew
             cp -n /tmp/dtu_tmpl/android/gradlew.bat android/gradlew.bat
             cp -rn /tmp/dtu_tmpl/android/gradle android/
+            cp -f /tmp/dtu_tmpl/android/settings.gradle.kts android/settings.gradle.kts
             cp -rn /tmp/dtu_tmpl/android/app/src/main/res/mipmap-* android/app/src/main/res/
             chmod +x android/gradlew
             rm -rf /tmp/dtu_tmpl
