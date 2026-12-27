@@ -34,6 +34,9 @@ jobs:
             cp -n /tmp/dtu_tmpl/android/gradlew.bat android/gradlew.bat
             cp -rn /tmp/dtu_tmpl/android/gradle android/
             cp -f /tmp/dtu_tmpl/android/settings.gradle.kts android/settings.gradle.kts
+            cp -f /tmp/dtu_tmpl/android/gradle.properties android/gradle.properties
+            cp -f /tmp/dtu_tmpl/android/app/build.gradle.kts android/app/build.gradle.kts
+            sed -i 's/com\.dtubazaar\.dtu_tmpl/com.dtubazaar.app/g' android/app/build.gradle.kts
             cp -rn /tmp/dtu_tmpl/android/app/src/main/res/mipmap-* android/app/src/main/res/
             chmod +x android/gradlew
             rm -rf /tmp/dtu_tmpl
