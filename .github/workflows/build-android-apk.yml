@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -78,6 +82,7 @@ jobs:
       - name: Build Debug APK (matches debug keystore SHA-1)
         run: |
           flutter build apk --debug --dart-define-from-file=env.json
+          cp build/app/outputs/flutter-apk/app-debug.apk build/app/outputs/flutter-apk/dtu-bazaar.apk
 
       - name: Print APK signing SHA-1 (add to Google Cloud Console if using a new keystore)
         run: |
@@ -88,6 +93,13 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dtu-bazaar-module1-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: dtu-bazaar-debug-apk
+          path: build/app/outputs/flutter-apk/dtu-bazaar.apk
           retention-days: 14
+
+      - name: Publish GitHub Release APK (on version tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/app/outputs/flutter-apk/dtu-bazaar.apk
+          generate_release_notes: true

@@ -8,15 +8,55 @@ import 'features/auth/screens/login_screen.dart';
 import 'features/auth/screens/otp_screen.dart';
 import 'features/auth/screens/splash_screen.dart';
 import 'features/auth/services/auth_service.dart';
+import 'features/update/services/app_update_service.dart';
+import 'features/update/widgets/update_bottom_sheet.dart';
 
-class DtuBazaarApp extends StatelessWidget {
+class DtuBazaarApp extends StatefulWidget {
   const DtuBazaarApp({super.key});
 
   @override
+  State<DtuBazaarApp> createState() => _DtuBazaarAppState();
+}
+
+class _DtuBazaarAppState extends State<DtuBazaarApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  final AppUpdateService _updateService = AppUpdateService();
+  bool _hasCheckedForUpdate = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdateOnce());
+  }
+
+  Future<void> _checkForUpdateOnce() async {
+    if (_hasCheckedForUpdate) return;
+    _hasCheckedForUpdate = true;
+
+    final result = await _updateService.checkForUpdate();
+    final release = result.availableRelease;
+    final ctx = _navigatorKey.currentContext;
+    if (release == null || ctx == null || !ctx.mounted) return;
+
+    await UpdateBottomSheet.show(
+      ctx,
+      release: release,
+      currentVersion: result.currentVersion,
+      updateService: _updateService,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider<AuthProvider>(
-      create: (_) => AuthProvider(authService: AuthService()),
+    return MultiProvider(
+      providers: [
+        Provider<AppUpdateService>.value(value: _updateService),
+        ChangeNotifierProvider<AuthProvider>(
+          create: (_) => AuthProvider(authService: AuthService()),
+        ),
+      ],
       child: MaterialApp(
+        navigatorKey: _navigatorKey,
         title: 'DTU Bazaar',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,

@@ -4,11 +4,71 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/error_banner.dart';
+import '../../update/services/app_update_service.dart';
+import '../../update/widgets/update_bottom_sheet.dart';
 import '../models/user_profile.dart';
 import '../providers/auth_provider.dart';
 
-class HomePlaceholderScreen extends StatelessWidget {
+class HomePlaceholderScreen extends StatefulWidget {
   const HomePlaceholderScreen({super.key});
+
+  @override
+  State<HomePlaceholderScreen> createState() => _HomePlaceholderScreenState();
+}
+
+class _HomePlaceholderScreenState extends State<HomePlaceholderScreen> {
+  String _versionLabel = '';
+  bool _isCheckingUpdate = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVersion();
+  }
+
+  Future<void> _loadVersion() async {
+    try {
+      final info = await context.read<AppUpdateService>().getPackageInfo();
+      if (!mounted) return;
+      setState(() {
+        _versionLabel = 'v${info.version} (build ${info.buildNumber})';
+      });
+    } catch (_) {
+      // Ignore if package info cannot be read.
+    }
+  }
+
+  Future<void> _checkForUpdates() async {
+    if (_isCheckingUpdate) return;
+    setState(() => _isCheckingUpdate = true);
+
+    final updateService = context.read<AppUpdateService>();
+    final result = await updateService.checkForUpdate();
+
+    if (!mounted) return;
+    setState(() => _isCheckingUpdate = false);
+
+    final messenger = ScaffoldMessenger.of(context);
+    if (result.availableRelease != null) {
+      await UpdateBottomSheet.show(
+        context,
+        release: result.availableRelease!,
+        currentVersion: result.currentVersion,
+        updateService: updateService,
+      );
+      return;
+    }
+
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          result.errorMessage ??
+              'You are on the latest version (v${result.currentVersion}).',
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -116,7 +176,7 @@ class HomePlaceholderScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(
-                        Icons.construction_rounded,
+                        Icons.system_update_rounded,
                         color: AppColors.textPrimary,
                       ),
                     ),
@@ -126,7 +186,7 @@ class HomePlaceholderScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Marketplace home coming next',
+                            'App updates',
                             style: textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                               color: AppColors.textPrimary,
@@ -134,14 +194,33 @@ class HomePlaceholderScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'This placeholder confirms session persistence and profile loading.',
+                            _versionLabel.isNotEmpty
+                                ? 'Installed: $_versionLabel'
+                                : 'Checking installed version...',
                             style: textTheme.bodySmall?.copyWith(
                               color: AppColors.textSecondary,
-                              height: 1.4,
                             ),
                           ),
                         ],
                       ),
+                    ),
+                    TextButton(
+                      onPressed: _isCheckingUpdate ? null : _checkForUpdates,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.emerald,
+                      ),
+                      child: _isCheckingUpdate
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  AppColors.emerald,
+                                ),
+                              ),
+                            )
+                          : const Text('Check'),
                     ),
                   ],
                 ),
