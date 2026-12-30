@@ -114,10 +114,13 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final percent = (_progress * 100).round();
+    final sizeLabel = widget.release.fileSizeBytes > 0
+        ? ' • ${_formatMb(widget.release.fileSizeBytes)}'
+        : '';
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+        padding: const EdgeInsets.fromLTRB(24, 14, 24, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,35 +135,9 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet> {
                 ),
               ),
             ),
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.emeraldSoft,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.system_update_rounded,
-                    size: 14,
-                    color: AppColors.emerald,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Update available • ${widget.release.tagName}',
-                    style: textTheme.labelSmall?.copyWith(
-                      color: AppColors.emerald,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 20),
             Text(
-              'A new version of DTU Bazaar is ready',
+              'Update available',
               style: textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -168,40 +145,20 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Installed: v${widget.currentVersion} → New: v${widget.release.versionName}',
-              style: textTheme.bodySmall?.copyWith(
+              'Version ${widget.release.versionName}$sizeLabel',
+              style: textTheme.bodyMedium?.copyWith(
                 color: AppColors.textSecondary,
               ),
             ),
-            const SizedBox(height: 14),
-            Container(
-              width: double.infinity,
-              constraints: const BoxConstraints(maxHeight: 160),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: SingleChildScrollView(
-                child: Text(
-                  widget.release.notes,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.textPrimary,
-                    height: 1.45,
-                  ),
-                ),
-              ),
-            ),
             if (_errorMessage != null) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               ErrorBanner(
                 message: _errorMessage!,
                 onDismiss: () => setState(() => _errorMessage = null),
               ),
             ],
             if (_isDownloading) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               ClipRRect(
                 borderRadius: BorderRadius.circular(999),
                 child: LinearProgressIndicator(
@@ -237,7 +194,7 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet> {
                 ],
               ),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
             if (_downloadedPath != null && !_isDownloading)
               PrimaryButton(
                 label: 'Install update',
@@ -246,12 +203,12 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet> {
               )
             else
               PrimaryButton(
-                label: _isDownloading ? 'Downloading update...' : 'Update now',
+                label: _isDownloading ? 'Downloading...' : 'Update now',
                 isLoading: _isDownloading,
                 onPressed: _isDownloading ? null : _startDownloadAndInstall,
                 leading: const Icon(Icons.download_rounded, size: 18),
               ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             SizedBox(
               width: double.infinity,
               child: TextButton(

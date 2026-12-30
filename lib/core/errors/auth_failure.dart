@@ -101,9 +101,18 @@ class AuthFailure implements Exception {
       if (_looksLikeNetworkError(msg)) {
         return AuthFailure.noInternet();
       }
+      if (msg.contains('error sending confirmation email') ||
+          msg.contains('error sending magic link email') ||
+          msg.contains('error sending email')) {
+        return const AuthFailure(
+          type: AuthFailureType.unknown,
+          message:
+              'Could not send the verification email right now. Please try again shortly.',
+        );
+      }
       return AuthFailure(
         type: AuthFailureType.unknown,
-        message: error.message.isNotEmpty
+        message: error.message.isNotEmpty && !error.message.trim().startsWith('{')
             ? error.message
             : 'Authentication failed. Please try again.',
       );
