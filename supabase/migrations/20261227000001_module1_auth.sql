@@ -21,7 +21,7 @@ insert into public.allowed_domains (domain, is_active, notes)
 values
   ('dtu.ac.in', true, 'Official DTU student/faculty domain'),
   ('delhitechnologicaluniversity.edu', true, 'Official DTU alternate domain'),
-  ('gmail.com', true, 'TESTING ONLY - remove or set is_active = false before launch')
+  ('gmail.com', true, 'Allowed domain (kept enabled by product decision; toggle is_active anytime)')
 on conflict (domain) do update
 set is_active = excluded.is_active,
     notes = excluded.notes;
