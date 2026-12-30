@@ -99,11 +99,18 @@ class _HomePlaceholderScreenState extends State<HomePlaceholderScreen> {
         ],
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - 40,
+                ),
+                child: IntrinsicHeight(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
               if (auth.errorMessage != null) ...[
                 ErrorBanner(
                   message: auth.errorMessage!,
@@ -240,13 +247,17 @@ class _HomePlaceholderScreenState extends State<HomePlaceholderScreen> {
                         ),
                       )
                     : const Icon(Icons.logout_rounded, size: 20),
-                label: Text(auth.isLoading ? 'Logging out...' : 'Log out'),
+                    label: Text(auth.isLoading ? 'Logging out...' : 'Log out'),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
-    );
+        );
+      },
+    ),
+  ),
+);
   }
 }
 

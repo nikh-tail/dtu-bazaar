@@ -79,10 +79,10 @@ jobs:
           flutter pub get
           flutter analyze --no-fatal-infos
 
-      - name: Build Debug APK (matches debug keystore SHA-1)
+      - name: Build signed Release APK (smaller size, same SHA-1 keystore)
         run: |
-          flutter build apk --debug --dart-define-from-file=env.json
-          cp build/app/outputs/flutter-apk/app-debug.apk build/app/outputs/flutter-apk/dtu-bazaar.apk
+          flutter build apk --release --dart-define-from-file=env.json
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/dtu-bazaar.apk
 
       - name: Print APK signing SHA-1 (add to Google Cloud Console if using a new keystore)
         run: |
@@ -93,7 +93,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dtu-bazaar-debug-apk
+          name: dtu-bazaar-release-apk
           path: build/app/outputs/flutter-apk/dtu-bazaar.apk
           retention-days: 14
 

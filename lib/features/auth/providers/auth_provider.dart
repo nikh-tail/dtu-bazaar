@@ -26,10 +26,15 @@ class AuthProvider extends ChangeNotifier {
   static const int _resendCooldownDuration = 60;
 
   // Quick client-side feedback only; server hook is the source of truth.
-  static const Set<String> _allowedDomains = {
+  static const Set<String> _exactAllowedDomains = {
     'dtu.ac.in',
     'delhitechnologicaluniversity.edu',
     'gmail.com',
+  };
+
+  static const Set<String> _subdomainAllowedDomains = {
+    'dtu.ac.in',
+    'delhitechnologicaluniversity.edu',
   };
 
   static final RegExp _emailRegex = RegExp(
@@ -249,7 +254,9 @@ class AuthProvider extends ChangeNotifier {
       );
     }
     final domain = email.split('@').last;
-    if (!_allowedDomains.contains(domain)) {
+    final isAllowed = _exactAllowedDomains.contains(domain) ||
+        _subdomainAllowedDomains.any((allowed) => domain.endsWith('.$allowed'));
+    if (!isAllowed) {
       return AuthFailure.domainNotAllowed();
     }
     return null;
