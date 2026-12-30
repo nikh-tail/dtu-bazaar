@@ -78,6 +78,34 @@ class AuthService {
     }
   }
 
+  Future<void> sendEmailOtp(String email) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    try {
+      await _supabase.auth.signInWithOtp(
+        email: normalizedEmail,
+      );
+    } catch (e) {
+      throw AuthFailure.fromException(e);
+    }
+  }
+
+  Future<AuthResponse> verifyEmailOtp({
+    required String email,
+    required String token,
+  }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    final normalizedToken = token.trim();
+    try {
+      return await _supabase.auth.verifyOTP(
+        type: OtpType.email,
+        email: normalizedEmail,
+        token: normalizedToken,
+      );
+    } catch (e) {
+      throw AuthFailure.fromException(e);
+    }
+  }
+
   Future<UserProfile?> fetchProfile(User user) async {
     try {
       final response = await _supabase

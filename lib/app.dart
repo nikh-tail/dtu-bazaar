@@ -5,6 +5,7 @@ import 'core/theme/app_theme.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/screens/home_placeholder_screen.dart';
 import 'features/auth/screens/login_screen.dart';
+import 'features/auth/screens/otp_screen.dart';
 import 'features/auth/screens/splash_screen.dart';
 import 'features/auth/services/auth_service.dart';
 
@@ -33,10 +34,14 @@ class _AuthGate extends StatelessWidget {
     final status = context.select<AuthProvider, AuthStatus>(
       (provider) => provider.status,
     );
+    final hasPendingOtp = context.select<AuthProvider, bool>(
+      (provider) => provider.pendingOtpEmail != null,
+    );
 
     return switch (status) {
       AuthStatus.initializing => const SplashScreen(),
-      AuthStatus.unauthenticated => const LoginScreen(),
+      AuthStatus.unauthenticated =>
+        hasPendingOtp ? const OtpScreen() : const LoginScreen(),
       AuthStatus.authenticated => const HomePlaceholderScreen(),
     };
   }

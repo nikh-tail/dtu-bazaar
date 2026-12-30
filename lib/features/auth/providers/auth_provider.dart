@@ -21,15 +21,42 @@ class AuthProvider extends ChangeNotifier {
 
   final AuthService _authService;
   StreamSubscription<AuthState>? _authSubscription;
+  Timer? _resendTimer;
+
+  static const int _resendCooldownDuration = 60;
+
+  // Quick client-side feedback only; server hook is the source of truth.
+  static const Set<String> _allowedDomains = {
+    'dtu.ac.in',
+    'delhitechnologicaluniversity.edu',
+    'gmail.com',
+  };
+
+  static final RegExp _emailRegex = RegExp(
+    r'^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$',
+  );
 
   AuthStatus _status = AuthStatus.initializing;
   UserProfile? _profile;
-  bool _isLoading = false;
+  bool _isGoogleLoading = false;
+  bool _isSendingOtp = false;
+  bool _isVerifyingOtp = false;
+  bool _isSigningOut = false;
+  String? _pendingOtpEmail;
+  int _resendSecondsRemaining = 0;
   String? _errorMessage;
 
   AuthStatus get status => _status;
   UserProfile? get profile => _profile;
-  bool get isLoading => _isLoading;
+  bool get isGoogleLoading => _isGoogleLoading;
+  bool get isSendingOtp => _isSendingOtp;
+  bool get isVerifyingOtp => _isVerifyingOtp;
+  bool get isSigningOut => _isSigningOut;
+  bool get isLoading =>
+      _isGoogleLoading || _isSendingOtp || _isVerifyingOtp || _isSigningOut;
+  String? get pendingOtpEmail => _pendingOtpEmail;
+  int get resendSecondsRemaining => _resendSecondsRemaining;
+  bool get canResendOtp => _resendSecondsRemaining == 0 && !isLoading;
   String? get errorMessage => _errorMessage;
 
   Future<void> _bootstrap() async {
@@ -59,6 +86,8 @@ class AuthProvider extends ChangeNotifier {
     if (event == AuthChangeEvent.signedIn ||
         event == AuthChangeEvent.tokenRefreshed ||
         event == AuthChangeEvent.userUpdated) {
+      _stopResendTimer();
+      _pendingOtpEmail = null;
       _profile = await _authService.fetchProfile(user);
       _status = AuthStatus.authenticated;
       _errorMessage = null;
@@ -67,9 +96,9 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> signInWithGoogle() async {
-    if (_isLoading) return;
+    if (isLoading) return;
 
-    _isLoading = true;
+    _isGoogleLoading = true;
     _errorMessage = null;
     notifyListeners();
 
@@ -77,6 +106,8 @@ class AuthProvider extends ChangeNotifier {
       final response = await _authService.signInWithGoogle();
       final user = response.user ?? _authService.currentUser;
       if (user != null) {
+        _stopResendTimer();
+        _pendingOtpEmail = null;
         _profile = await _authService.fetchProfile(user);
         _status = AuthStatus.authenticated;
       }
@@ -85,20 +116,111 @@ class AuthProvider extends ChangeNotifier {
     } catch (error) {
       _errorMessage = AuthFailure.fromException(error).message;
     } finally {
-      _isLoading = false;
+      _isGoogleLoading = false;
       notifyListeners();
     }
   }
 
-  Future<void> signOut() async {
-    if (_isLoading) return;
+  Future<bool> sendEmailOtp(String rawEmail) async {
+    if (isLoading) return false;
 
-    _isLoading = true;
+    final normalizedEmail = rawEmail.trim().toLowerCase();
+    final validationError = _validateEmail(normalizedEmail);
+    if (validationError != null) {
+      _errorMessage = validationError.message;
+      notifyListeners();
+      return false;
+    }
+
+    _isSendingOtp = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _authService.sendEmailOtp(normalizedEmail);
+      _pendingOtpEmail = normalizedEmail;
+      _startResendTimer();
+      return true;
+    } on AuthFailure catch (failure) {
+      _errorMessage = failure.message;
+      return false;
+    } catch (error) {
+      _errorMessage = AuthFailure.fromException(error).message;
+      return false;
+    } finally {
+      _isSendingOtp = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> resendEmailOtp() async {
+    final email = _pendingOtpEmail;
+    if (email == null || !canResendOtp) return false;
+    return sendEmailOtp(email);
+  }
+
+  Future<bool> verifyEmailOtp(String rawCode) async {
+    if (isLoading) return false;
+
+    final email = _pendingOtpEmail;
+    if (email == null) return false;
+
+    final digitsOnly = rawCode.replaceAll(RegExp(r'\D'), '');
+    if (digitsOnly.length != 6) {
+      _errorMessage = 'Please enter the 6-digit verification code.';
+      notifyListeners();
+      return false;
+    }
+
+    _isVerifyingOtp = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final response = await _authService.verifyEmailOtp(
+        email: email,
+        token: digitsOnly,
+      );
+      final user = response.user ?? _authService.currentUser;
+      if (user != null) {
+        _stopResendTimer();
+        _pendingOtpEmail = null;
+        _profile = await _authService.fetchProfile(user);
+        _status = AuthStatus.authenticated;
+        return true;
+      }
+      _errorMessage = AuthFailure.invalidOrExpiredOtp().message;
+      return false;
+    } on AuthFailure catch (failure) {
+      _errorMessage = failure.message;
+      return false;
+    } catch (error) {
+      _errorMessage = AuthFailure.fromException(error).message;
+      return false;
+    } finally {
+      _isVerifyingOtp = false;
+      notifyListeners();
+    }
+  }
+
+  void clearPendingOtp() {
+    _stopResendTimer();
+    _pendingOtpEmail = null;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  Future<void> signOut() async {
+    if (isLoading) return;
+
+    _isSigningOut = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
       await _authService.signOut();
+      _stopResendTimer();
+      _pendingOtpEmail = null;
       _profile = null;
       _status = AuthStatus.unauthenticated;
     } on AuthFailure catch (failure) {
@@ -106,7 +228,7 @@ class AuthProvider extends ChangeNotifier {
     } catch (error) {
       _errorMessage = AuthFailure.fromException(error).message;
     } finally {
-      _isLoading = false;
+      _isSigningOut = false;
       notifyListeners();
     }
   }
@@ -117,8 +239,45 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  AuthFailure? _validateEmail(String email) {
+    if (email.isEmpty || !_emailRegex.hasMatch(email)) {
+      return AuthFailure.invalidEmail();
+    }
+    if (email.contains('+')) {
+      return AuthFailure.domainNotAllowed(
+        'Email aliases containing "+" are not allowed. Please use your primary DTU email or Gmail address.',
+      );
+    }
+    final domain = email.split('@').last;
+    if (!_allowedDomains.contains(domain)) {
+      return AuthFailure.domainNotAllowed();
+    }
+    return null;
+  }
+
+  void _startResendTimer() {
+    _resendTimer?.cancel();
+    _resendSecondsRemaining = _resendCooldownDuration;
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_resendSecondsRemaining <= 1) {
+        _resendSecondsRemaining = 0;
+        timer.cancel();
+      } else {
+        _resendSecondsRemaining--;
+      }
+      notifyListeners();
+    });
+  }
+
+  void _stopResendTimer() {
+    _resendTimer?.cancel();
+    _resendTimer = null;
+    _resendSecondsRemaining = 0;
+  }
+
   @override
   void dispose() {
+    _stopResendTimer();
     _authSubscription?.cancel();
     super.dispose();
   }

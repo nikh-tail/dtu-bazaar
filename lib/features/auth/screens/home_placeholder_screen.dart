@@ -92,7 +92,7 @@ class HomePlaceholderScreen extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            'Signed in with Google',
+                            'Signed in',
                             style: textTheme.labelSmall?.copyWith(
                               color: AppColors.emerald,
                               fontWeight: FontWeight.w700,

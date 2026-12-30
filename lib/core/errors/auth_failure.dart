@@ -6,7 +6,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 enum AuthFailureType {
   cancelled,
   noInternet,
+  invalidEmail,
   domainNotAllowed,
+  invalidOrExpiredOtp,
+  rateLimited,
   configuration,
   unknown,
 }
@@ -30,10 +33,25 @@ class AuthFailure implements Exception {
         message: 'No internet connection. Check your network and try again.',
       );
 
+  static AuthFailure invalidEmail([String? message]) => AuthFailure(
+        type: AuthFailureType.invalidEmail,
+        message: message ?? 'Please enter a valid email address.',
+      );
+
   static AuthFailure domainNotAllowed([String? serverMessage]) => AuthFailure(
         type: AuthFailureType.domainNotAllowed,
         message: serverMessage ??
-            'This email domain is not allowed. Please sign in with your DTU email (@dtu.ac.in).',
+            'This email domain is not allowed. Only DTU email (@dtu.ac.in, @delhitechnologicaluniversity.edu) or Gmail (@gmail.com) is accepted.',
+      );
+
+  static AuthFailure invalidOrExpiredOtp() => const AuthFailure(
+        type: AuthFailureType.invalidOrExpiredOtp,
+        message: 'Invalid or expired code. Please check the 6-digit code or resend a new one.',
+      );
+
+  static AuthFailure rateLimited() => const AuthFailure(
+        type: AuthFailureType.rateLimited,
+        message: 'Too many requests. Please wait a minute before trying again.',
       );
 
   static AuthFailure configuration(String message) => AuthFailure(
@@ -67,8 +85,18 @@ class AuthFailure implements Exception {
     if (error is AuthException) {
       final msg = error.message.toLowerCase();
       final status = error.statusCode;
+
+      if (_looksLikeRateLimit(msg, status)) {
+        return AuthFailure.rateLimited();
+      }
+      if (_looksLikeInvalidOtp(msg)) {
+        return AuthFailure.invalidOrExpiredOtp();
+      }
       if (_looksLikeDomainRestriction(msg, status)) {
         return AuthFailure.domainNotAllowed(error.message);
+      }
+      if (_looksLikeInvalidEmail(msg)) {
+        return AuthFailure.invalidEmail();
       }
       if (_looksLikeNetworkError(msg)) {
         return AuthFailure.noInternet();
@@ -84,6 +112,12 @@ class AuthFailure implements Exception {
     final raw = error.toString().toLowerCase();
     if (_looksLikeNetworkError(raw)) {
       return AuthFailure.noInternet();
+    }
+    if (_looksLikeRateLimit(raw, null)) {
+      return AuthFailure.rateLimited();
+    }
+    if (_looksLikeInvalidOtp(raw)) {
+      return AuthFailure.invalidOrExpiredOtp();
     }
     if (_looksLikeDomainRestriction(raw, null)) {
       return AuthFailure.domainNotAllowed();
@@ -106,13 +140,38 @@ class AuthFailure implements Exception {
         text.contains('no internet');
   }
 
+  static bool _looksLikeRateLimit(String text, String? statusCode) {
+    if (statusCode == '429') return true;
+    return text.contains('rate limit') ||
+        text.contains('too many requests') ||
+        text.contains('over_email_send_rate_limit') ||
+        text.contains('for security purposes, you can only request this after');
+  }
+
+  static bool _looksLikeInvalidOtp(String text) {
+    return text.contains('token has expired') ||
+        text.contains('otp_expired') ||
+        text.contains('invalid otp') ||
+        text.contains('invalid token') ||
+        (text.contains('token') && text.contains('invalid')) ||
+        (text.contains('otp') && text.contains('expired'));
+  }
+
+  static bool _looksLikeInvalidEmail(String text) {
+    return text.contains('invalid email') ||
+        text.contains('unable to validate email') ||
+        text.contains('valid email address');
+  }
+
   static bool _looksLikeDomainRestriction(String text, String? statusCode) {
     if (statusCode == '403') return true;
     return text.contains('domain not allowed') ||
+        text.contains('domain is not allowed') ||
         text.contains('dtu email') ||
         text.contains('not allowed to sign up') ||
         text.contains('email domain') ||
-        text.contains('allowed_domains');
+        text.contains('allowed_domains') ||
+        text.contains('aliases containing');
   }
 
   @override
