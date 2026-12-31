@@ -266,7 +266,7 @@ class _SellScreenState extends State<SellScreen> {
       1 => _isEditing || (_photoPaths.isNotEmpty && _photoPaths.length <= 5),
       2 => _titleController.text.trim().length >= 5 &&
           _titleController.text.trim().length <= 60 &&
-          _descriptionController.text.trim().length >= 20 &&
+          _descriptionController.text.trim().length >= 10 &&
           _descriptionController.text.trim().length <= 500,
       3 => _condition != null,
       4 => _isFree ||
@@ -864,9 +864,9 @@ class _SellScreenState extends State<SellScreen> {
             ),
             const Spacer(),
             Text(
-              '$descLen/500 (min 20)',
+              '$descLen/500 (min 10)',
               style: textTheme.labelSmall?.copyWith(
-                color: descLen >= 20
+                color: descLen >= 10 && descLen <= 500
                     ? AppColors.emerald
                     : AppColors.textSecondary,
               ),
@@ -903,6 +903,25 @@ class _SellScreenState extends State<SellScreen> {
             ),
           ),
         ),
+        if (descLen > 0 && descLen < 10) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Description must contain at least 10 characters.',
+            style: textTheme.bodySmall?.copyWith(
+              color: AppColors.error,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ] else if (descLen > 500) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Description cannot exceed 500 characters.',
+            style: textTheme.bodySmall?.copyWith(
+              color: AppColors.error,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ],
     );
   }

@@ -11,6 +11,7 @@ import '../providers/home_provider.dart';
 import '../widgets/home_skeleton.dart';
 import '../widgets/listing_card.dart';
 import '../widgets/wanted_card.dart';
+import 'category_listings_screen.dart';
 
 class HomeTabScreen extends StatefulWidget {
   const HomeTabScreen({super.key});
@@ -421,7 +422,7 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
                 ),
               ),
 
-              // 4. 2-column category cards
+              // 4. Compact 2x2 category cards (SharePal-inspired, DTU Bazaar palette)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
@@ -439,22 +440,29 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
                       GridView.builder(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        itemCount: home.categories.length,
+                        itemCount: HomeCategoryGroup.all.length,
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
-                          mainAxisExtent: 64,
+                          mainAxisExtent: 160,
                         ),
                         itemBuilder: (_, index) {
-                          final category = home.categories[index];
-                          final selected =
-                              home.selectedCategoryId == category.id;
-                          return _CategoryCard(
-                            category: category,
-                            selected: selected,
-                            onTap: () => home.toggleCategory(category.id),
+                          final group = HomeCategoryGroup.all[index];
+                          return _HomeCategoryCard(
+                            group: group,
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => CategoryListingsScreen(
+                                    title: group.title,
+                                    subtitle: group.subtitle,
+                                    categoryKeys: group.categoryKeys,
+                                  ),
+                                ),
+                              );
+                            },
                           );
                         },
                       ),
@@ -731,15 +739,13 @@ class _BannerCard extends StatelessWidget {
   }
 }
 
-class _CategoryCard extends StatelessWidget {
-  const _CategoryCard({
-    required this.category,
-    required this.selected,
+class _HomeCategoryCard extends StatelessWidget {
+  const _HomeCategoryCard({
+    required this.group,
     required this.onTap,
   });
 
-  final MarketplaceCategory category;
-  final bool selected;
+  final HomeCategoryGroup group;
   final VoidCallback onTap;
 
   @override
@@ -748,52 +754,73 @@ class _CategoryCard extends StatelessWidget {
 
     return TactilePressWrapper(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
         decoration: BoxDecoration(
-          color: selected ? AppColors.emeraldSoft : AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selected ? AppColors.emerald : AppColors.border,
-            width: selected ? 1.8 : 1.0,
-          ),
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.border, width: 1.0),
           boxShadow: const [
             BoxShadow(
               color: AppColors.shadowSoft,
-              blurRadius: 8,
-              offset: Offset(0, 3),
+              blurRadius: 12,
+              offset: Offset(0, 4),
             ),
           ],
         ),
-        child: Row(
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: selected ? AppColors.emerald : category.tintColor,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                category.icon,
-                size: 20,
-                color: selected ? AppColors.white : category.accentColor,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    group.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleSmall?.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    group.subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: AppColors.textSecondary,
+                      fontSize: 10.5,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                category.label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.bodySmall?.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                  height: 1.15,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 2, 8, 2),
+                  child: Image.asset(
+                    group.imageAsset,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => Icon(
+                      Icons.category_rounded,
+                      size: 36,
+                      color: AppColors.emerald,
+                    ),
+                  ),
                 ),
               ),
+            ),
+            Container(
+              height: 6,
+              width: double.infinity,
+              color: group.accentColor,
             ),
           ],
         ),

@@ -75,6 +75,7 @@ class MarketplaceRepository {
 
   Future<List<ListingItem>> fetchListings({
     String? categoryId,
+    List<String>? categoryIds,
     HomeFilter? filter,
     ListingSort sort = ListingSort.newest,
     String searchQuery = '',
@@ -86,7 +87,9 @@ class MarketplaceRepository {
         .eq('status', 'active')
         .eq('is_hidden', false);
 
-    if (categoryId != null && categoryId.isNotEmpty) {
+    if (categoryIds != null && categoryIds.isNotEmpty) {
+      query = query.inFilter('category', categoryIds);
+    } else if (categoryId != null && categoryId.isNotEmpty) {
       query = query.eq('category', categoryId);
     }
 

@@ -92,6 +92,61 @@ abstract final class MarketplaceCategories {
   }
 }
 
+/// Parent category card displayed on the Home screen 2x2 grid.
+/// Maps cleanly to the existing DB category keys in `public.listings`.
+class HomeCategoryGroup {
+  const HomeCategoryGroup({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.categoryKeys,
+    required this.imageAsset,
+    required this.accentColor,
+  });
+
+  final String id;
+  final String title;
+  final String subtitle;
+  final List<String> categoryKeys;
+  final String imageAsset;
+  final Color accentColor;
+
+  static const List<HomeCategoryGroup> all = [
+    HomeCategoryGroup(
+      id: 'books',
+      title: 'Books & Notes',
+      subtitle: 'Textbooks, notes, guides & more.',
+      categoryKeys: ['books'],
+      imageAsset: 'assets/images/categories/books_notes.png',
+      accentColor: AppColors.emerald,
+    ),
+    HomeCategoryGroup(
+      id: 'electronics',
+      title: 'Electronics',
+      subtitle: 'Gadgets, accessories & more.',
+      categoryKeys: ['electronics'],
+      imageAsset: 'assets/images/categories/electronics.png',
+      accentColor: AppColors.deepEmerald,
+    ),
+    HomeCategoryGroup(
+      id: 'lab',
+      title: 'Lab & Drawing Gear',
+      subtitle: 'Drafters, lab coats, tools & more.',
+      categoryKeys: ['lab'],
+      imageAsset: 'assets/images/categories/lab_drawing_gear.png',
+      accentColor: AppColors.primary,
+    ),
+    HomeCategoryGroup(
+      id: 'fashion',
+      title: 'Fashion & Others',
+      subtitle: 'Bags, cycles, hostel essentials & more.',
+      categoryKeys: ['fashion', 'cycles', 'hostel'],
+      imageAsset: 'assets/images/categories/fashion_others.png',
+      accentColor: AppColors.emeraldSoft,
+    ),
+  ];
+}
+
 class ListingImage {
   const ListingImage({
     required this.id,
