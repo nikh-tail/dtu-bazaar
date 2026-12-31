@@ -5,7 +5,8 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/brand_wordmark.dart';
 import '../../../shared/widgets/error_banner.dart';
-import '../../../shared/widgets/primary_button.dart';
+import '../../../shared/widgets/tactile_option_card.dart';
+import '../../../shared/widgets/tactile_primary_button.dart';
 import '../data/hostels.dart';
 import '../providers/auth_provider.dart';
 
@@ -18,11 +19,25 @@ class QuickDetailsScreen extends StatefulWidget {
 
 class _QuickDetailsScreenState extends State<QuickDetailsScreen> {
   final TextEditingController _firstNameController = TextEditingController();
+  final FocusNode _nameFocusNode = FocusNode();
   bool _prefilled = false;
+  bool _nameFocused = false;
 
   String? _gender; // 'male' or 'female'
   String? _residenceType; // 'day_scholar' or 'hosteller'
   String? _hostel;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameFocusNode.addListener(_onNameFocusChanged);
+  }
+
+  void _onNameFocusChanged() {
+    if (_nameFocused != _nameFocusNode.hasFocus) {
+      setState(() => _nameFocused = _nameFocusNode.hasFocus);
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -39,6 +54,8 @@ class _QuickDetailsScreenState extends State<QuickDetailsScreen> {
 
   @override
   void dispose() {
+    _nameFocusNode.removeListener(_onNameFocusChanged);
+    _nameFocusNode.dispose();
     _firstNameController.dispose();
     super.dispose();
   }
@@ -62,11 +79,20 @@ class _QuickDetailsScreenState extends State<QuickDetailsScreen> {
     return true;
   }
 
+  String? get _missingHint {
+    if (!_isNameValid) return 'Enter your first name (at least 2 letters)';
+    if (_gender == null) return 'Select your gender to continue';
+    if (_residenceType == null) return 'Choose where you stay to continue';
+    if (_residenceType == 'hosteller' && _hostel == null) {
+      return 'Select your hostel to continue';
+    }
+    return null;
+  }
+
   void _selectGender(String value) {
     if (_gender == value) return;
     setState(() {
       _gender = value;
-      // Changing gender clears the selected hostel so lists can never mismatch.
       _hostel = null;
     });
   }
@@ -120,322 +146,380 @@ class _QuickDetailsScreenState extends State<QuickDetailsScreen> {
     final textTheme = Theme.of(context).textTheme;
     final auth = context.watch<AuthProvider>();
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final duration =
-        reduceMotion ? Duration.zero : const Duration(milliseconds: 280);
+    final sectionDuration =
+        reduceMotion ? Duration.zero : const Duration(milliseconds: 300);
+    final hint = _missingHint;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: AppColors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: AppColors.background,
+        systemNavigationBarColor: AppColors.surface,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.surface,
         body: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Stack(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      height: 220,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: AppColors.brandGradient,
-                        ),
-                      ),
-                    ),
-                    SafeArea(
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          24,
-                          14,
-                          24,
-                          24 + MediaQuery.viewInsetsOf(context).bottom,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const BrandWordmark(compact: true),
-                                SizedBox(
-                                  width: 68,
-                                  height: 68,
-                                  child: Image.asset(
-                                    'assets/images/campus_hero.png',
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (_, __, ___) => Container(
-                                      decoration: BoxDecoration(
-                                        color: AppColors.emeraldSoft,
-                                        borderRadius: BorderRadius.circular(18),
+                    // Emerald-to-neon header with wordmark & larger campus illustration
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          decoration: const BoxDecoration(
+                            gradient: AppColors.brandGradient,
+                          ),
+                          child: SafeArea(
+                            bottom: false,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 14, 24, 48),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  const Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: BrandWordmark(compact: true),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  SizedBox(
+                                    width: 118,
+                                    height: 118,
+                                    child: Image.asset(
+                                      'assets/images/campus_hero.png',
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, __, ___) => Container(
+                                        decoration: BoxDecoration(
+                                          color: AppColors.emeraldSoft,
+                                          borderRadius:
+                                              BorderRadius.circular(24),
+                                        ),
+                                        child: const Icon(
+                                          Icons.school_rounded,
+                                          color: AppColors.emerald,
+                                          size: 52,
+                                        ),
                                       ),
-                                      child: const Icon(
-                                        Icons.school_rounded,
-                                        color: AppColors.emerald,
-                                        size: 32,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        // White rounded sheet overlapping the header bottom
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: -1,
+                          child: Container(
+                            height: 28,
+                            decoration: const BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(28),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.shadowSoft,
+                                  blurRadius: 18,
+                                  offset: Offset(0, -6),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    // Form content sitting cleanly on the white sheet
+                    Container(
+                      color: AppColors.surface,
+                      padding: EdgeInsets.fromLTRB(
+                        24,
+                        2,
+                        24,
+                        28 + MediaQuery.viewInsetsOf(context).bottom,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Tell us about you',
+                            style: textTheme.headlineSmall?.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'This helps you plan campus meetups.',
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          if (auth.errorMessage != null) ...[
+                            const SizedBox(height: 16),
+                            ErrorBanner(
+                              message: auth.errorMessage!,
+                              onDismiss: auth.clearError,
+                            ),
+                          ],
+                          const SizedBox(height: 22),
+                          // 1. First name
+                          _SlideFadeIn(
+                            delayMs: 0,
+                            reduceMotion: reduceMotion,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'First name',
+                                  style: textTheme.labelLarge?.copyWith(
+                                    color: AppColors.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                AnimatedContainer(
+                                  duration: sectionDuration,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surface,
+                                    borderRadius: BorderRadius.circular(16),
+                                    boxShadow: _nameFocused
+                                        ? const [
+                                            BoxShadow(
+                                              color: AppColors.emeraldGlow,
+                                              blurRadius: 12,
+                                              spreadRadius: 1,
+                                            ),
+                                          ]
+                                        : const [
+                                            BoxShadow(
+                                              color: AppColors.shadowSoft,
+                                              blurRadius: 10,
+                                              offset: Offset(0, 4),
+                                            ),
+                                            BoxShadow(
+                                              color: AppColors.shadowStrong,
+                                              blurRadius: 3,
+                                              offset: Offset(0, 1),
+                                            ),
+                                          ],
+                                  ),
+                                  child: TextField(
+                                    controller: _firstNameController,
+                                    focusNode: _nameFocusNode,
+                                    enabled: !auth.isSavingProfile,
+                                    maxLength: 30,
+                                    textCapitalization:
+                                        TextCapitalization.words,
+                                    textInputAction: TextInputAction.done,
+                                    onChanged: (_) => setState(() {}),
+                                    style: textTheme.bodyMedium?.copyWith(
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    decoration: InputDecoration(
+                                      hintText: 'Enter your first name',
+                                      hintStyle: textTheme.bodyMedium?.copyWith(
+                                        color: AppColors.textSecondary,
+                                      ),
+                                      prefixIcon: Icon(
+                                        Icons.person_outline_rounded,
+                                        color: _nameFocused
+                                            ? AppColors.emerald
+                                            : AppColors.textSecondary,
+                                      ),
+                                      counterText: '',
+                                      filled: true,
+                                      fillColor: AppColors.surface,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 15,
+                                      ),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                        borderSide: const BorderSide(
+                                          color: AppColors.borderRaised,
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                        borderSide: const BorderSide(
+                                          color: AppColors.borderRaised,
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      focusedBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                        borderSide: const BorderSide(
+                                          color: AppColors.emerald,
+                                          width: 2,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 18),
-                            Text(
-                              'Tell us about you',
-                              style: textTheme.headlineSmall?.copyWith(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.5,
+                          ),
+                          // 2. Gender
+                          _AnimatedSection(
+                            visible: _showGender,
+                            duration: sectionDuration,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 22),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Gender',
+                                    style: textTheme.labelLarge?.copyWith(
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TactileOptionCard(
+                                          label: 'Male',
+                                          icon: Icons.male_rounded,
+                                          selected: _gender == 'male',
+                                          enabled: !auth.isSavingProfile,
+                                          onTap: () => _selectGender('male'),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: TactileOptionCard(
+                                          label: 'Female',
+                                          icon: Icons.female_rounded,
+                                          selected: _gender == 'female',
+                                          enabled: !auth.isSavingProfile,
+                                          onTap: () => _selectGender('female'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'This helps you plan campus meetups.',
-                              style: textTheme.bodyMedium?.copyWith(
-                                color: AppColors.textSecondary,
+                          ),
+                          // 3. Where do you stay?
+                          _AnimatedSection(
+                            visible: _showResidence,
+                            duration: sectionDuration,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 22),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Where do you stay?',
+                                    style: textTheme.labelLarge?.copyWith(
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TactileOptionCard(
+                                          label: 'Day scholar',
+                                          icon: Icons.commute_rounded,
+                                          selected:
+                                              _residenceType == 'day_scholar',
+                                          enabled: !auth.isSavingProfile,
+                                          onTap: () =>
+                                              _selectResidence('day_scholar'),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: TactileOptionCard(
+                                          label: 'Hosteller',
+                                          icon: Icons.bed_rounded,
+                                          selected:
+                                              _residenceType == 'hosteller',
+                                          enabled: !auth.isSavingProfile,
+                                          onTap: () =>
+                                              _selectResidence('hosteller'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ),
-                            if (auth.errorMessage != null) ...[
-                              const SizedBox(height: 16),
-                              ErrorBanner(
-                                message: auth.errorMessage!,
-                                onDismiss: auth.clearError,
-                              ),
-                            ],
-                            const SizedBox(height: 22),
-                            // 1. First name
-                            Text(
-                              'First name',
-                              style: textTheme.labelLarge?.copyWith(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w700,
+                          ),
+                          // 4. Hostel (only for hostellers)
+                          _AnimatedSection(
+                            visible: _showHostel,
+                            duration: sectionDuration,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 22),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Hostel',
+                                    style: textTheme.labelLarge?.copyWith(
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  TactileOptionCard(
+                                    label: _hostel ?? 'Select your hostel',
+                                    icon: Icons.apartment_rounded,
+                                    selected: _hostel != null,
+                                    enabled: !auth.isSavingProfile,
+                                    trailing: const Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      color: AppColors.textSecondary,
+                                      size: 20,
+                                    ),
+                                    onTap: _openHostelPicker,
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            TextField(
-                              controller: _firstNameController,
-                              enabled: !auth.isSavingProfile,
-                              maxLength: 30,
-                              textCapitalization: TextCapitalization.words,
-                              textInputAction: TextInputAction.done,
-                              onChanged: (_) => setState(() {}),
-                              style: textTheme.bodyMedium?.copyWith(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: 'Enter your first name',
-                                hintStyle: textTheme.bodyMedium?.copyWith(
+                          ),
+                          const SizedBox(height: 28),
+                          TactilePrimaryButton(
+                            label: 'Continue',
+                            isLoading: auth.isSavingProfile,
+                            onPressed: (_isFormValid && !auth.isSavingProfile)
+                                ? _submit
+                                : null,
+                          ),
+                          if (hint != null && !auth.isSavingProfile) ...[
+                            const SizedBox(height: 10),
+                            Center(
+                              child: Text(
+                                hint,
+                                textAlign: TextAlign.center,
+                                style: textTheme.bodySmall?.copyWith(
                                   color: AppColors.textSecondary,
                                 ),
-                                counterText: '',
-                                filled: true,
-                                fillColor: AppColors.surface,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 15,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  borderSide:
-                                      const BorderSide(color: AppColors.border),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  borderSide:
-                                      const BorderSide(color: AppColors.border),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  borderSide: const BorderSide(
-                                    color: AppColors.emerald,
-                                    width: 1.5,
-                                  ),
-                                ),
                               ),
-                            ),
-                            // 2. Gender
-                            _AnimatedSection(
-                              visible: _showGender,
-                              duration: duration,
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 22),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Gender',
-                                      style: textTheme.labelLarge?.copyWith(
-                                        color: AppColors.textPrimary,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: _SelectableOptionCard(
-                                            label: 'Male',
-                                            selected: _gender == 'male',
-                                            enabled: !auth.isSavingProfile,
-                                            onTap: () => _selectGender('male'),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: _SelectableOptionCard(
-                                            label: 'Female',
-                                            selected: _gender == 'female',
-                                            enabled: !auth.isSavingProfile,
-                                            onTap: () => _selectGender('female'),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            // 3. Where do you stay?
-                            _AnimatedSection(
-                              visible: _showResidence,
-                              duration: duration,
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 22),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Where do you stay?',
-                                      style: textTheme.labelLarge?.copyWith(
-                                        color: AppColors.textPrimary,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: _SelectableOptionCard(
-                                            label: 'Day scholar',
-                                            selected:
-                                                _residenceType == 'day_scholar',
-                                            enabled: !auth.isSavingProfile,
-                                            onTap: () =>
-                                                _selectResidence('day_scholar'),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: _SelectableOptionCard(
-                                            label: 'Hosteller',
-                                            selected:
-                                                _residenceType == 'hosteller',
-                                            enabled: !auth.isSavingProfile,
-                                            onTap: () =>
-                                                _selectResidence('hosteller'),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            // 4. Hostel (only for hostellers)
-                            _AnimatedSection(
-                              visible: _showHostel,
-                              duration: duration,
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 22),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Hostel',
-                                      style: textTheme.labelLarge?.copyWith(
-                                        color: AppColors.textPrimary,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    InkWell(
-                                      borderRadius: BorderRadius.circular(16),
-                                      onTap: auth.isSavingProfile
-                                          ? null
-                                          : _openHostelPicker,
-                                      child: Container(
-                                        width: double.infinity,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 15,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: _hostel != null
-                                              ? AppColors.emeraldSoft
-                                              : AppColors.surface,
-                                          borderRadius:
-                                              BorderRadius.circular(16),
-                                          border: Border.all(
-                                            color: _hostel != null
-                                                ? AppColors.emerald
-                                                : AppColors.border,
-                                            width: _hostel != null ? 1.5 : 1,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                _hostel ?? 'Select your hostel',
-                                                style: textTheme.bodyMedium
-                                                    ?.copyWith(
-                                                  color: _hostel != null
-                                                      ? AppColors.textPrimary
-                                                      : AppColors.textSecondary,
-                                                  fontWeight: _hostel != null
-                                                      ? FontWeight.w600
-                                                      : FontWeight.w400,
-                                                ),
-                                              ),
-                                            ),
-                                            Icon(
-                                              _hostel != null
-                                                  ? Icons.check_circle_rounded
-                                                  : Icons
-                                                      .keyboard_arrow_down_rounded,
-                                              color: _hostel != null
-                                                  ? AppColors.emerald
-                                                  : AppColors.textSecondary,
-                                              size: 20,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 28),
-                            PrimaryButton(
-                              label: 'Continue',
-                              isLoading: auth.isSavingProfile,
-                              onPressed: (_isFormValid && !auth.isSavingProfile)
-                                  ? _submit
-                                  : null,
                             ),
                           ],
-                        ),
+                        ],
                       ),
                     ),
                   ],
@@ -449,56 +533,67 @@ class _QuickDetailsScreenState extends State<QuickDetailsScreen> {
   }
 }
 
-class _SelectableOptionCard extends StatelessWidget {
-  const _SelectableOptionCard({
-    required this.label,
-    required this.selected,
-    required this.enabled,
-    required this.onTap,
+class _SlideFadeIn extends StatefulWidget {
+  const _SlideFadeIn({
+    required this.delayMs,
+    required this.reduceMotion,
+    required this.child,
   });
 
-  final String label;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback onTap;
+  final int delayMs;
+  final bool reduceMotion;
+  final Widget child;
+
+  @override
+  State<_SlideFadeIn> createState() => _SlideFadeInState();
+}
+
+class _SlideFadeInState extends State<_SlideFadeIn>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _fade;
+  late final Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 360),
+    );
+    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+    _slide = Tween<Offset>(
+      begin: const Offset(0, 0.14),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+    );
+
+    if (widget.reduceMotion) {
+      _controller.value = 1.0;
+    } else if (widget.delayMs == 0) {
+      _controller.forward();
+    } else {
+      Future<void>.delayed(Duration(milliseconds: widget.delayMs), () {
+        if (mounted) _controller.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return InkWell(
-      onTap: enabled ? onTap : null,
-      borderRadius: BorderRadius.circular(16),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.emeraldSoft : AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selected ? AppColors.emerald : AppColors.border,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                ),
-              ),
-            ),
-            if (selected)
-              const Icon(
-                Icons.check_circle_rounded,
-                size: 18,
-                color: AppColors.emerald,
-              ),
-          ],
-        ),
+    if (widget.reduceMotion) return widget.child;
+    return FadeTransition(
+      opacity: _fade,
+      child: SlideTransition(
+        position: _slide,
+        child: widget.child,
       ),
     );
   }
@@ -525,10 +620,16 @@ class _AnimatedSection extends StatelessWidget {
         if (duration == Duration.zero) return widget;
         return FadeTransition(
           opacity: animation,
-          child: SizeTransition(
-            sizeFactor: animation,
-            axisAlignment: -1.0,
-            child: widget,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.14),
+              end: Offset.zero,
+            ).animate(animation),
+            child: SizeTransition(
+              sizeFactor: animation,
+              axisAlignment: -1.0,
+              child: widget,
+            ),
           ),
         );
       },
@@ -627,13 +728,11 @@ class _HostelSearchSheetState extends State<_HostelSearchSheet> {
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide:
-                              const BorderSide(color: AppColors.border),
+                          borderSide: const BorderSide(color: AppColors.border),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide:
-                              const BorderSide(color: AppColors.border),
+                          borderSide: const BorderSide(color: AppColors.border),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
