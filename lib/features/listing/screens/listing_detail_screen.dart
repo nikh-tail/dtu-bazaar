@@ -8,6 +8,8 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/tactile_primary_button.dart';
+import '../../chat/providers/chat_provider.dart';
+import '../../chat/screens/chat_thread_screen.dart';
 import '../../home/models/marketplace_models.dart';
 import '../../home/providers/home_provider.dart';
 
@@ -687,11 +689,38 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                           label: liveItem.isSold
                               ? 'Item sold'
                               : 'Chat with seller',
-                          onPressed: liveItem.isSold
+                          isLoading: _isActionBusy,
+                          onPressed: liveItem.isSold || _isActionBusy
                               ? null
-                              : () => _showSnack(
-                                    'Chat will be available in the Chats module.',
-                                  ),
+                              : () async {
+                                  setState(() => _isActionBusy = true);
+                                  try {
+                                    final convo = await context
+                                        .read<ChatProvider>()
+                                        .openOrCreateChat(
+                                          listingId: liveItem.id,
+                                          sellerId: liveItem.sellerId,
+                                        );
+                                    if (!context.mounted) return;
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => ChatThreadScreen(
+                                          conversation: convo,
+                                        ),
+                                      ),
+                                    );
+                                  } catch (_) {
+                                    if (mounted) {
+                                      _showSnack(
+                                        'Could not open chat. Please try again.',
+                                      );
+                                    }
+                                  } finally {
+                                    if (mounted) {
+                                      setState(() => _isActionBusy = false);
+                                    }
+                                  }
+                                },
                         ),
             ),
           ),

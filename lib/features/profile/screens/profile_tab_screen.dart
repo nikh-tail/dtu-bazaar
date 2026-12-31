@@ -9,6 +9,7 @@ import '../../../shared/widgets/tactile_primary_button.dart';
 import '../../auth/models/user_profile.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../auth/screens/quick_details_screen.dart';
+import '../../chat/providers/chat_provider.dart';
 import '../../home/models/marketplace_models.dart';
 import '../../home/providers/home_provider.dart';
 import '../../listing/screens/listing_detail_screen.dart';
@@ -588,7 +589,12 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
 
               // Logout
               OutlinedButton.icon(
-                onPressed: auth.isLoading ? null : auth.signOut,
+                onPressed: auth.isLoading
+                    ? null
+                    : () async {
+                        await context.read<ChatProvider>().clearSession();
+                        await auth.signOut();
+                      },
                 icon: auth.isLoading
                     ? const SizedBox(
                         width: 18,

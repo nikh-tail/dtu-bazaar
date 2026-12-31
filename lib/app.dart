@@ -11,6 +11,7 @@ import 'features/auth/screens/quick_details_screen.dart';
 import 'features/auth/screens/splash_screen.dart';
 import 'features/auth/screens/welcome_screen.dart';
 import 'features/auth/services/auth_service.dart';
+import 'features/chat/providers/chat_provider.dart';
 import 'features/home/providers/home_provider.dart';
 import 'features/home/screens/main_shell_screen.dart';
 import 'features/update/services/app_update_service.dart';
@@ -61,6 +62,9 @@ class _DtuBazaarAppState extends State<DtuBazaarApp> {
         ),
         ChangeNotifierProvider<HomeProvider>(
           create: (_) => HomeProvider(),
+        ),
+        ChangeNotifierProvider<ChatProvider>(
+          create: (_) => ChatProvider(),
         ),
       ],
       child: MaterialApp(

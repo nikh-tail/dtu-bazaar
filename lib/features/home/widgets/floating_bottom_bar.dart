@@ -8,10 +8,12 @@ class FloatingBottomBar extends StatelessWidget {
     super.key,
     required this.selectedIndex,
     required this.onSelect,
+    this.chatUnreadCount = 0,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelect;
+  final int chatUnreadCount;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +74,7 @@ class FloatingBottomBar extends StatelessWidget {
                       icon: Icons.chat_bubble_outline_rounded,
                       activeIcon: Icons.chat_bubble_rounded,
                       selected: selectedIndex == 3,
+                      badgeCount: chatUnreadCount,
                       onTap: () => onSelect(3),
                     ),
                   ),
@@ -108,6 +111,7 @@ class _NavItem extends StatelessWidget {
     required this.activeIcon,
     required this.selected,
     required this.onTap,
+    this.badgeCount = 0,
   });
 
   final String label;
@@ -115,6 +119,7 @@ class _NavItem extends StatelessWidget {
   final IconData activeIcon;
   final bool selected;
   final VoidCallback onTap;
+  final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
@@ -133,7 +138,39 @@ class _NavItem extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(selected ? activeIcon : icon, size: 22, color: color),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(selected ? activeIcon : icon, size: 22, color: color),
+                if (badgeCount > 0)
+                  Positioned(
+                    top: -4,
+                    right: -8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: AppColors.surface,
+                          width: 1,
+                        ),
+                      ),
+                      child: Text(
+                        badgeCount > 9 ? '9+' : '$badgeCount',
+                        style: const TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             const SizedBox(height: 3),
             Text(
               label,
