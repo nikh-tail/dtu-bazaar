@@ -11,7 +11,12 @@ import '../data/hostels.dart';
 import '../providers/auth_provider.dart';
 
 class QuickDetailsScreen extends StatefulWidget {
-  const QuickDetailsScreen({super.key});
+  const QuickDetailsScreen({
+    super.key,
+    this.isEditing = false,
+  });
+
+  final bool isEditing;
 
   @override
   State<QuickDetailsScreen> createState() => _QuickDetailsScreenState();
@@ -44,9 +49,16 @@ class _QuickDetailsScreenState extends State<QuickDetailsScreen> {
     super.didChangeDependencies();
     if (!_prefilled) {
       final profile = context.read<AuthProvider>().profile;
-      final suggested = profile?.suggestedFirstName ?? '';
+      final suggested = (profile?.firstName ?? '').trim().isNotEmpty
+          ? profile!.firstName!.trim()
+          : (profile?.suggestedFirstName ?? '');
       if (suggested.isNotEmpty) {
         _firstNameController.text = suggested;
+      }
+      if (widget.isEditing && profile != null) {
+        _gender = profile.gender;
+        _residenceType = profile.residenceType;
+        _hostel = profile.hostel;
       }
       _prefilled = true;
     }
@@ -133,12 +145,15 @@ class _QuickDetailsScreenState extends State<QuickDetailsScreen> {
   Future<void> _submit() async {
     if (!_isFormValid) return;
     FocusScope.of(context).unfocus();
-    await context.read<AuthProvider>().saveQuickDetails(
+    final ok = await context.read<AuthProvider>().saveQuickDetails(
           firstName: _firstNameController.text,
           gender: _gender!,
           residenceType: _residenceType!,
           hostel: _residenceType == 'hosteller' ? _hostel : null,
         );
+    if (ok && widget.isEditing && mounted) {
+      Navigator.of(context).pop(true);
+    }
   }
 
   @override

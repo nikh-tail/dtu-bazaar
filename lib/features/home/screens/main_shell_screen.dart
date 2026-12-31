@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../auth/screens/home_placeholder_screen.dart';
 import '../../listing/screens/sell_screen.dart';
+import '../../profile/screens/profile_tab_screen.dart';
 import '../providers/home_provider.dart';
 import '../widgets/floating_bottom_bar.dart';
 import 'explore_tab_screen.dart';
@@ -44,7 +44,7 @@ class MainShellScreen extends StatelessWidget {
                 'Chat safely with buyers and sellers right inside DTU Bazaar.',
             icon: Icons.chat_bubble_rounded,
           ),
-          HomePlaceholderScreen(),
+          ProfileTabScreen(),
         ],
       ),
       bottomNavigationBar: FloatingBottomBar(
