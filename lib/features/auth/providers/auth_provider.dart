@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/errors/auth_failure.dart';
+import '../data/hostels.dart';
 import '../models/user_profile.dart';
 import '../services/auth_service.dart';
 
@@ -43,6 +44,9 @@ class AuthProvider extends ChangeNotifier {
 
   AuthStatus _status = AuthStatus.initializing;
   UserProfile? _profile;
+  bool _profileLoadFailed = false;
+  bool _isRetryingProfile = false;
+  bool _isSavingProfile = false;
   bool _isGoogleLoading = false;
   bool _isSendingOtp = false;
   bool _isVerifyingOtp = false;
@@ -53,12 +57,20 @@ class AuthProvider extends ChangeNotifier {
 
   AuthStatus get status => _status;
   UserProfile? get profile => _profile;
+  bool get profileLoadFailed => _profileLoadFailed;
+  bool get isRetryingProfile => _isRetryingProfile;
+  bool get isSavingProfile => _isSavingProfile;
   bool get isGoogleLoading => _isGoogleLoading;
   bool get isSendingOtp => _isSendingOtp;
   bool get isVerifyingOtp => _isVerifyingOtp;
   bool get isSigningOut => _isSigningOut;
   bool get isLoading =>
-      _isGoogleLoading || _isSendingOtp || _isVerifyingOtp || _isSigningOut;
+      _isGoogleLoading ||
+      _isSendingOtp ||
+      _isVerifyingOtp ||
+      _isSigningOut ||
+      _isSavingProfile ||
+      _isRetryingProfile;
   String? get pendingOtpEmail => _pendingOtpEmail;
   int get resendSecondsRemaining => _resendSecondsRemaining;
   bool get canResendOtp => _resendSecondsRemaining == 0 && !isLoading;
@@ -72,8 +84,37 @@ class AuthProvider extends ChangeNotifier {
       return;
     }
 
-    _profile = await _authService.fetchProfile(user);
+    await _loadProfileForUser(user);
     _status = AuthStatus.authenticated;
+    notifyListeners();
+  }
+
+  Future<void> _loadProfileForUser(User user) async {
+    try {
+      _profile = await _authService.fetchProfileStrict(user);
+      _profileLoadFailed = false;
+    } catch (_) {
+      // Never assume the profile is incomplete when offline/failing to load.
+      _profile = null;
+      _profileLoadFailed = true;
+    }
+  }
+
+  Future<void> retryLoadProfile() async {
+    final user = _authService.currentUser;
+    if (user == null || _isRetryingProfile) return;
+
+    _isRetryingProfile = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    await _loadProfileForUser(user);
+    if (_profileLoadFailed) {
+      _errorMessage =
+          'Could not load your profile. Check your internet and try again.';
+    }
+
+    _isRetryingProfile = false;
     notifyListeners();
   }
 
@@ -83,6 +124,7 @@ class AuthProvider extends ChangeNotifier {
 
     if (event == AuthChangeEvent.signedOut || user == null) {
       _profile = null;
+      _profileLoadFailed = false;
       _status = AuthStatus.unauthenticated;
       notifyListeners();
       return;
@@ -93,7 +135,7 @@ class AuthProvider extends ChangeNotifier {
         event == AuthChangeEvent.userUpdated) {
       _stopResendTimer();
       _pendingOtpEmail = null;
-      _profile = await _authService.fetchProfile(user);
+      await _loadProfileForUser(user);
       _status = AuthStatus.authenticated;
       _errorMessage = null;
       notifyListeners();
@@ -113,7 +155,7 @@ class AuthProvider extends ChangeNotifier {
       if (user != null) {
         _stopResendTimer();
         _pendingOtpEmail = null;
-        _profile = await _authService.fetchProfile(user);
+        await _loadProfileForUser(user);
         _status = AuthStatus.authenticated;
       }
     } on AuthFailure catch (failure) {
@@ -190,7 +232,7 @@ class AuthProvider extends ChangeNotifier {
       if (user != null) {
         _stopResendTimer();
         _pendingOtpEmail = null;
-        _profile = await _authService.fetchProfile(user);
+        await _loadProfileForUser(user);
         _status = AuthStatus.authenticated;
         return true;
       }
@@ -204,6 +246,62 @@ class AuthProvider extends ChangeNotifier {
       return false;
     } finally {
       _isVerifyingOtp = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> saveQuickDetails({
+    required String firstName,
+    required String gender,
+    required String residenceType,
+    required String? hostel,
+  }) async {
+    final user = _authService.currentUser;
+    if (user == null || isLoading) return false;
+
+    final trimmedFirst = firstName.trim();
+    if (trimmedFirst.length < 2 || trimmedFirst.length > 30) {
+      _errorMessage = 'First name must be between 2 and 30 characters.';
+      notifyListeners();
+      return false;
+    }
+    if (gender != 'male' && gender != 'female') {
+      _errorMessage = 'Please select your gender.';
+      notifyListeners();
+      return false;
+    }
+    if (residenceType != 'day_scholar' && residenceType != 'hosteller') {
+      _errorMessage = 'Please tell us where you stay.';
+      notifyListeners();
+      return false;
+    }
+    if (residenceType == 'hosteller' &&
+        !DtuHostels.isValidForGender(gender: gender, hostel: hostel)) {
+      _errorMessage = 'Please select your hostel.';
+      notifyListeners();
+      return false;
+    }
+
+    _isSavingProfile = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      _profile = await _authService.saveQuickDetails(
+        userId: user.id,
+        firstName: trimmedFirst,
+        gender: gender,
+        residenceType: residenceType,
+        hostel: residenceType == 'hosteller' ? hostel : null,
+      );
+      _profileLoadFailed = false;
+      return true;
+    } catch (_) {
+      _errorMessage =
+          "We couldn't save your details. Check your internet and try again.";
+      return false;
+    } finally {
+      _isSavingProfile = false;
       notifyListeners();
     }
   }
@@ -227,6 +325,7 @@ class AuthProvider extends ChangeNotifier {
       _stopResendTimer();
       _pendingOtpEmail = null;
       _profile = null;
+      _profileLoadFailed = false;
       _status = AuthStatus.unauthenticated;
     } on AuthFailure catch (failure) {
       _errorMessage = failure.message;

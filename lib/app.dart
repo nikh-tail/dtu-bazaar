@@ -7,6 +7,8 @@ import 'core/theme/app_theme.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/screens/home_placeholder_screen.dart';
 import 'features/auth/screens/otp_screen.dart';
+import 'features/auth/screens/profile_retry_screen.dart';
+import 'features/auth/screens/quick_details_screen.dart';
 import 'features/auth/screens/splash_screen.dart';
 import 'features/auth/screens/welcome_screen.dart';
 import 'features/auth/services/auth_service.dart';
@@ -102,13 +104,24 @@ class _AuthGateState extends State<_AuthGate> {
     final hasPendingOtp = context.select<AuthProvider, bool>(
       (provider) => provider.pendingOtpEmail != null,
     );
+    final profileLoadFailed = context.select<AuthProvider, bool>(
+      (provider) => provider.profileLoadFailed,
+    );
+    final isProfileComplete = context.select<AuthProvider, bool>(
+      (provider) => provider.profile?.isComplete ?? false,
+    );
 
     if (status == AuthStatus.initializing || !_minSplashElapsed) {
       return const SplashScreen();
     }
 
-    // Quick details is not built yet, so signed-in users go straight to Home.
     if (status == AuthStatus.authenticated) {
+      if (profileLoadFailed) {
+        return const ProfileRetryScreen();
+      }
+      if (!isProfileComplete) {
+        return const QuickDetailsScreen();
+      }
       return const HomePlaceholderScreen();
     }
 

@@ -14,6 +14,8 @@ class AuthService {
   bool _isGoogleInitialized = false;
 
   static const List<String> _scopes = ['email', 'profile'];
+  static const String _profileColumns =
+      'id, email, name, avatar_url, created_at, first_name, gender, residence_type, hostel';
 
   Session? get currentSession => _supabase.auth.currentSession;
   User? get currentUser => _supabase.auth.currentUser;
@@ -68,8 +70,6 @@ class AuthService {
           accessToken: accessToken,
         );
       } catch (e) {
-        // Clear cached Google selection so the user can choose another account
-        // if Supabase rejected this one (e.g. domain restriction hook).
         await _safeGoogleSignOut();
         rethrow;
       }
@@ -106,23 +106,51 @@ class AuthService {
     }
   }
 
-  Future<UserProfile?> fetchProfile(User user) async {
-    try {
-      final response = await _supabase
-          .from('profiles')
-          .select('id, email, name, avatar_url, created_at')
-          .eq('id', user.id)
-          .maybeSingle();
+  /// Fetches the user's profile strictly from Supabase.
+  /// Throws on network/server errors so the app shows a retry state instead of
+  /// assuming the profile is incomplete.
+  Future<UserProfile> fetchProfileStrict(User user) async {
+    final response = await _supabase
+        .from('profiles')
+        .select(_profileColumns)
+        .eq('id', user.id)
+        .maybeSingle()
+        .timeout(const Duration(seconds: 12));
 
-      if (response == null) {
-        return UserProfile.fromAuthUser(user);
-      }
-      return UserProfile.fromJson(response);
-    } catch (_) {
-      // Fallback to auth metadata so an offline/slow profile query does not
-      // break session restoration.
-      return UserProfile.fromAuthUser(user);
+    if (response == null) {
+      throw const AuthFailure(
+        type: AuthFailureType.unknown,
+        message: 'Could not load your profile. Please try again.',
+      );
     }
+
+    return UserProfile.fromJson(response);
+  }
+
+  Future<UserProfile> saveQuickDetails({
+    required String userId,
+    required String firstName,
+    required String gender,
+    required String residenceType,
+    required String? hostel,
+  }) async {
+    final trimmedFirstName = firstName.trim();
+    final normalizedHostel = residenceType == 'hosteller' ? hostel : null;
+
+    final response = await _supabase
+        .from('profiles')
+        .update({
+          'first_name': trimmedFirstName,
+          'gender': gender,
+          'residence_type': residenceType,
+          'hostel': normalizedHostel,
+        })
+        .eq('id', userId)
+        .select(_profileColumns)
+        .single()
+        .timeout(const Duration(seconds: 12));
+
+    return UserProfile.fromJson(response);
   }
 
   Future<void> signOut() async {
