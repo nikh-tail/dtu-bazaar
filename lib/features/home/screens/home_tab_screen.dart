@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../shared/widgets/error_banner.dart';
 import '../../../shared/widgets/tactile_press_wrapper.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../listing/screens/listing_detail_screen.dart';
@@ -24,19 +25,18 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
   int _activeBannerIndex = 0;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<HomeProvider>().initialize();
+    });
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     _bannerController.dispose();
     super.dispose();
-  }
-
-  void _showSnack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 
   void _openSavedSheet(HomeProvider home) {
@@ -49,7 +49,7 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => SafeArea(
+      builder: (sheetCtx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
           child: Column(
@@ -79,81 +79,82 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Center(
-                    child: Column(
-                      children: [
-                        const Icon(
-                          Icons.favorite_border_rounded,
-                          size: 36,
-                          color: AppColors.textSecondary,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'No saved items yet. Tap the heart on any listing.',
-                          textAlign: TextAlign.center,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      'No saved items yet. Tap the heart on any listing.',
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ),
                 )
               else
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 300),
+                  constraints: const BoxConstraints(maxHeight: 320),
                   child: ListView.separated(
                     shrinkWrap: true,
                     itemCount: saved.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (_, index) {
                       final item = saved[index];
-                      return Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.background,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: item.photoBgColor,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(
-                                item.photoIcon,
-                                color: item.photoAccentColor,
-                                size: 20,
-                              ),
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          Navigator.of(sheetCtx).pop();
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => ListingDetailScreen(item: item),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: textTheme.bodyMedium?.copyWith(
-                                      color: AppColors.textPrimary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  Text(
-                                    item.priceLabel,
-                                    style: textTheme.bodySmall?.copyWith(
-                                      color: AppColors.emerald,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: item.fallbackBgColor,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  item.fallbackIcon,
+                                  color: item.fallbackAccentColor,
+                                  size: 20,
+                                ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      item.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.bodyMedium?.copyWith(
+                                        color: AppColors.textPrimary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      item.priceLabel,
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: AppColors.emerald,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     },
@@ -186,10 +187,10 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
         bottom: false,
         child: RefreshIndicator(
           color: AppColors.emerald,
-          onRefresh: home.refresh,
+          onRefresh: home.refreshAll,
           child: CustomScrollView(
             slivers: [
-              // 1. Greeting + DTU Campus chip + Saved & Notifications icons
+              // 1. Greeting + DTU Campus chip + Saved icon (notifications hidden)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 14, 16, 12),
@@ -244,10 +245,23 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
                       Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          _HeaderIconButton(
-                            icon: Icons.favorite_border_rounded,
-                            tooltip: 'Saved',
+                          TactilePressWrapper(
                             onTap: () => _openSavedSheet(home),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: const Icon(
+                                Icons.favorite_border_rounded,
+                                size: 21,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
                           ),
                           if (home.savedCount > 0)
                             Positioned(
@@ -272,16 +286,18 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
                             ),
                         ],
                       ),
-                      const SizedBox(width: 8),
-                      _HeaderIconButton(
-                        icon: Icons.notifications_none_rounded,
-                        tooltip: 'Notifications',
-                        onTap: () => _showSnack('No new notifications yet.'),
-                      ),
                     ],
                   ),
                 ),
               ),
+
+              if (home.errorMessage != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    child: ErrorBanner(message: home.errorMessage!),
+                  ),
+                ),
 
               // 2. Large search bar
               SliverToBoxAdapter(
@@ -301,7 +317,7 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
                     ),
                     child: TextField(
                       controller: _searchController,
-                      onChanged: home.setSearchQuery,
+                      onSubmitted: home.setSearchQuery,
                       textInputAction: TextInputAction.search,
                       style: textTheme.bodyMedium?.copyWith(
                         color: AppColors.textPrimary,
@@ -515,81 +531,99 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
                 ),
               ),
 
-              // 7. Listing grid (loading / empty / populated)
+              // 7. Listing grid
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: home.isLoading
                       ? const HomeSkeletonGrid()
                       : listings.isEmpty
-                          ? _EmptyListingsState(onClear: home.clearFilters)
-                          : GridView.builder(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: listings.length,
-                              gridDelegate:
-                                  const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                crossAxisSpacing: 12,
-                                mainAxisSpacing: 12,
-                                childAspectRatio: 0.74,
-                              ),
-                              itemBuilder: (_, index) {
-                                final item = listings[index];
-                                return ListingCard(
-                                  item: item,
-                                  isSaved: home.isSaved(item.id),
-                                  onToggleSave: () => home.toggleSaved(item.id),
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          ListingDetailScreen(item: item),
+                          ? _EmptyListingsState(
+                              hasFilters: home.hasActiveFilters,
+                              onClear: home.clearFilters,
+                            )
+                          : Column(
+                              children: [
+                                GridView.builder(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: listings.length,
+                                  gridDelegate:
+                                      const SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: 2,
+                                    crossAxisSpacing: 12,
+                                    mainAxisSpacing: 12,
+                                    childAspectRatio: 0.74,
+                                  ),
+                                  itemBuilder: (_, index) {
+                                    final item = listings[index];
+                                    return ListingCard(
+                                      item: item,
+                                      isSaved: home.isSaved(item.id),
+                                      onToggleSave: () =>
+                                          home.toggleSaved(item.id),
+                                      onTap: () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) =>
+                                              ListingDetailScreen(item: item),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                                if (home.hasMore) ...[
+                                  const SizedBox(height: 14),
+                                  OutlinedButton(
+                                    onPressed: home.isLoadingMore
+                                        ? null
+                                        : home.loadMore,
+                                    child: Text(
+                                      home.isLoadingMore
+                                          ? 'Loading...'
+                                          : 'Load more',
                                     ),
                                   ),
-                                );
-                              },
+                                ],
+                              ],
                             ),
                 ),
               ),
 
-              // 8. Wanted horizontal cards
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
-                  child: Text(
-                    'Wanted',
-                    style: textTheme.titleMedium?.copyWith(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w800,
+              // 8. Wanted horizontal cards (shown only when real posts exist)
+              if (home.wantedItems.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
+                    child: Text(
+                      'Wanted',
+                      style: textTheme.titleMedium?.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              SliverToBoxAdapter(
-                child: SizedBox(
-                  height: 156,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: home.wantedItems.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 12),
-                    itemBuilder: (_, index) {
-                      final wanted = home.wantedItems[index];
-                      return WantedCard(
-                        item: wanted,
-                        onTap: () => _showSnack(
-                          '${wanted.title} • ${wanted.budgetLabel}',
-                        ),
-                      );
-                    },
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 156,
+                    child: ListView.separated(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: home.wantedItems.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (_, index) {
+                        final wanted = home.wantedItems[index];
+                        return WantedCard(
+                          item: wanted,
+                          onTap: () {},
+                        );
+                      },
+                    ),
                   ),
                 ),
-              ),
+              ],
 
-              // Space for floating bottom bar
-              const SliverToBoxAdapter(
-                child: SizedBox(height: 110),
-              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 110)),
             ],
           ),
         ),
@@ -598,41 +632,8 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
   }
 }
 
-class _HeaderIconButton extends StatelessWidget {
-  const _HeaderIconButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return TactilePressWrapper(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Icon(icon, size: 21, color: AppColors.textPrimary),
-      ),
-    );
-  }
-}
-
 class _BannerCard extends StatelessWidget {
-  const _BannerCard({
-    required this.banner,
-    required this.onTap,
-  });
+  const _BannerCard({required this.banner, required this.onTap});
 
   final PromoBanner banner;
   final VoidCallback onTap;
@@ -714,9 +715,7 @@ class _BannerCard extends StatelessWidget {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                color: isPrimary
-                    ? AppColors.surface
-                    : AppColors.primary,
+                color: isPrimary ? AppColors.surface : AppColors.primary,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Icon(
@@ -804,8 +803,12 @@ class _CategoryCard extends StatelessWidget {
 }
 
 class _EmptyListingsState extends StatelessWidget {
-  const _EmptyListingsState({required this.onClear});
+  const _EmptyListingsState({
+    required this.hasFilters,
+    required this.onClear,
+  });
 
+  final bool hasFilters;
   final VoidCallback onClear;
 
   @override
@@ -822,14 +825,18 @@ class _EmptyListingsState extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const Icon(
-            Icons.search_off_rounded,
+          Icon(
+            hasFilters
+                ? Icons.search_off_rounded
+                : Icons.storefront_outlined,
             size: 38,
             color: AppColors.textSecondary,
           ),
           const SizedBox(height: 10),
           Text(
-            'No items match your filters',
+            hasFilters
+                ? 'No items match your filters'
+                : 'No listings on campus yet',
             style: textTheme.titleSmall?.copyWith(
               color: AppColors.textPrimary,
               fontWeight: FontWeight.w700,
@@ -837,20 +844,24 @@ class _EmptyListingsState extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Try clearing your search or selecting a different category.',
+            hasFilters
+                ? 'Try clearing your search or picking another category.'
+                : 'Tap the neon Sell button below to post the first item.',
             textAlign: TextAlign.center,
             style: textTheme.bodySmall?.copyWith(
               color: AppColors.textSecondary,
             ),
           ),
-          const SizedBox(height: 12),
-          TextButton(
-            onPressed: onClear,
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.emerald,
+          if (hasFilters) ...[
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: onClear,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.emerald,
+              ),
+              child: const Text('Reset filters'),
             ),
-            child: const Text('Reset filters'),
-          ),
+          ],
         ],
       ),
     );

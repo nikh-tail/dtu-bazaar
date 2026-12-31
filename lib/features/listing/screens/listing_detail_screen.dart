@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -7,7 +8,6 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/tactile_primary_button.dart';
-import '../../home/data/sample_marketplace_data.dart';
 import '../../home/models/marketplace_models.dart';
 import '../../home/providers/home_provider.dart';
 
@@ -32,6 +32,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
   int _activeIndex = 0;
   bool _expandedDescription = false;
   bool _isPostingFromPreview = false;
+  bool _isActionBusy = false;
 
   static const List<String> _reportReasons = [
     'Fake or misleading listing',
@@ -123,10 +124,20 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  onTap: () {
+                  onTap: () async {
                     Navigator.of(sheetCtx).pop();
-                    home.reportListing(item.id, reason);
-                    _showSnack('Report submitted. Thanks for keeping DTU safe.');
+                    try {
+                      await home.reportListing(item.id, reason);
+                      if (mounted) {
+                        _showSnack(
+                          'Report submitted. Thanks for keeping DTU safe.',
+                        );
+                      }
+                    } catch (_) {
+                      if (mounted) {
+                        _showSnack('Could not submit report. Please try again.');
+                      }
+                    }
                   },
                 ),
               ),
@@ -135,6 +146,43 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmBlockUser(HomeProvider home, ListingItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text('Block ${item.sellerFirstName}?'),
+        content: const Text(
+          'You will no longer see listings or messages from this user.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Block'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _isActionBusy = true);
+    try {
+      await home.blockUser(item.sellerId);
+      if (!mounted) return;
+      _showSnack('${item.sellerFirstName} has been blocked.');
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isActionBusy = false);
+      _showSnack('Could not block user right now. Please try again.');
+    }
   }
 
   void _handlePreviewPost() {
@@ -151,7 +199,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         widget.isPreview ? widget.item : (home.findListingById(widget.item.id) ?? widget.item);
     final isSaved = !widget.isPreview && home.isSaved(liveItem.id);
     final isReported = !widget.isPreview && home.isReported(liveItem.id);
-    final category = SampleMarketplaceData.categoryById(liveItem.categoryId);
+    final category = MarketplaceCategories.byId(liveItem.categoryId);
     final photoCount = liveItem.photoCount;
     final isLongDescription = liveItem.description.length > 130;
 
@@ -201,14 +249,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                                 onTap: () => Navigator.of(context).pop(),
                               ),
                               const Spacer(),
-                              if (!widget.isPreview) ...[
-                                _PhotoOverlayButton(
-                                  icon: Icons.share_outlined,
-                                  onTap: () => _showSnack(
-                                    'Share link will be available in a future update.',
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
+                              if (!widget.isPreview)
                                 _PhotoOverlayButton(
                                   icon: isSaved
                                       ? Icons.favorite_rounded
@@ -220,8 +261,8 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                                     HapticFeedback.lightImpact();
                                     home.toggleSaved(liveItem.id);
                                   },
-                                ),
-                              ] else
+                                )
+                              else
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
@@ -545,24 +586,36 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                         ),
                       ),
 
-                      // Report button (hidden on own listing & preview)
+                      // Report & Block (hidden on own listing & preview)
                       if (!liveItem.isOwnedByMe && !widget.isPreview) ...[
                         const SizedBox(height: 16),
-                        Center(
-                          child: TextButton.icon(
-                            onPressed: isReported
-                                ? null
-                                : () => _openReportSheet(home, liveItem),
-                            icon: const Icon(Icons.flag_outlined, size: 18),
-                            label: Text(
-                              isReported
-                                  ? 'Listing reported'
-                                  : 'Report this listing',
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            TextButton.icon(
+                              onPressed: isReported || _isActionBusy
+                                  ? null
+                                  : () => _openReportSheet(home, liveItem),
+                              icon: const Icon(Icons.flag_outlined, size: 18),
+                              label: Text(
+                                isReported ? 'Reported' : 'Report listing',
+                              ),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.textSecondary,
+                              ),
                             ),
-                            style: TextButton.styleFrom(
-                              foregroundColor: AppColors.textSecondary,
+                            const SizedBox(width: 8),
+                            TextButton.icon(
+                              onPressed: _isActionBusy
+                                  ? null
+                                  : () => _confirmBlockUser(home, liveItem),
+                              icon: const Icon(Icons.block_rounded, size: 18),
+                              label: const Text('Block user'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.error,
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ],
                     ],
@@ -607,11 +660,27 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                           label: liveItem.isSold
                               ? 'Marked as sold'
                               : 'Mark as sold',
-                          onPressed: liveItem.isSold
+                          isLoading: _isActionBusy,
+                          onPressed: liveItem.isSold || _isActionBusy
                               ? null
-                              : () {
-                                  home.markAsSold(liveItem.id);
-                                  _showSnack('Listing marked as sold.');
+                              : () async {
+                                  setState(() => _isActionBusy = true);
+                                  try {
+                                    await home.markAsSold(liveItem.id);
+                                    if (mounted) {
+                                      _showSnack('Listing marked as sold.');
+                                    }
+                                  } catch (_) {
+                                    if (mounted) {
+                                      _showSnack(
+                                        'Could not update listing. Please try again.',
+                                      );
+                                    }
+                                  } finally {
+                                    if (mounted) {
+                                      setState(() => _isActionBusy = false);
+                                    }
+                                  }
                                 },
                         )
                       : TactilePrimaryButton(
@@ -643,12 +712,24 @@ class _ListingPhotoSlide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (item.photoPaths.isNotEmpty && index < item.photoPaths.length) {
+    if (item.localPreviewPaths.isNotEmpty &&
+        index < item.localPreviewPaths.length) {
       return Image.file(
-        File(item.photoPaths[index]),
+        File(item.localPreviewPaths[index]),
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => _FallbackSlide(item: item),
       );
+    }
+    if (item.images.isNotEmpty && index < item.images.length) {
+      final url = item.images[index].imageUrl;
+      if (url.isNotEmpty) {
+        return CachedNetworkImage(
+          imageUrl: url,
+          fit: BoxFit.cover,
+          placeholder: (_, __) => _FallbackSlide(item: item),
+          errorWidget: (_, __, ___) => _FallbackSlide(item: item),
+        );
+      }
     }
     return _FallbackSlide(item: item);
   }
@@ -662,12 +743,12 @@ class _FallbackSlide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: item.photoBgColor,
+      color: item.fallbackBgColor,
       child: Center(
         child: Icon(
-          item.photoIcon,
+          item.fallbackIcon,
           size: 88,
-          color: item.photoAccentColor,
+          color: item.fallbackAccentColor,
         ),
       ),
     );

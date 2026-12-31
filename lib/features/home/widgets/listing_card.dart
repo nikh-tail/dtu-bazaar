@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -21,10 +22,41 @@ class ListingCard extends StatelessWidget {
   final VoidCallback onToggleSave;
   final VoidCallback onTap;
 
+  Widget _buildPhoto() {
+    if (item.localPreviewPaths.isNotEmpty) {
+      return Image.file(
+        File(item.localPreviewPaths.first),
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _iconFallback(),
+      );
+    }
+
+    final thumbUrl = item.coverThumbUrl ?? item.coverImageUrl;
+    if (thumbUrl != null && thumbUrl.isNotEmpty) {
+      return CachedNetworkImage(
+        imageUrl: thumbUrl,
+        fit: BoxFit.cover,
+        placeholder: (_, __) => Container(color: AppColors.iconTintNeutral),
+        errorWidget: (_, __, ___) => _iconFallback(),
+      );
+    }
+
+    return _iconFallback();
+  }
+
+  Widget _iconFallback() {
+    return Center(
+      child: Icon(
+        item.fallbackIcon,
+        size: 40,
+        color: item.fallbackAccentColor,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final hasFilePhoto = item.photoPaths.isNotEmpty;
 
     return TactilePressWrapper(
       onTap: onTap,
@@ -52,29 +84,11 @@ class ListingCard extends StatelessWidget {
                   Container(
                     margin: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: item.photoBgColor,
+                      color: item.fallbackBgColor,
                       borderRadius: BorderRadius.circular(13),
                     ),
                     clipBehavior: Clip.antiAlias,
-                    child: hasFilePhoto
-                        ? Image.file(
-                            File(item.photoPaths.first),
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Center(
-                              child: Icon(
-                                item.photoIcon,
-                                size: 40,
-                                color: item.photoAccentColor,
-                              ),
-                            ),
-                          )
-                        : Center(
-                            child: Icon(
-                              item.photoIcon,
-                              size: 40,
-                              color: item.photoAccentColor,
-                            ),
-                          ),
+                    child: _buildPhoto(),
                   ),
                   Positioned(
                     top: 12,

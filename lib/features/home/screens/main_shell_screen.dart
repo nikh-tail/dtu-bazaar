@@ -5,6 +5,7 @@ import '../../auth/screens/home_placeholder_screen.dart';
 import '../../listing/screens/sell_screen.dart';
 import '../providers/home_provider.dart';
 import '../widgets/floating_bottom_bar.dart';
+import 'explore_tab_screen.dart';
 import 'home_tab_screen.dart';
 import 'tab_placeholder_screens.dart';
 
@@ -35,12 +36,7 @@ class MainShellScreen extends StatelessWidget {
         index: selectedIndex,
         children: const [
           HomeTabScreen(),
-          TabPlaceholderScreen(
-            title: 'Explore',
-            subtitle:
-                'Advanced search, filters and campus discovery coming soon.',
-            icon: Icons.explore_rounded,
-          ),
+          ExploreTabScreen(),
           SizedBox.shrink(),
           TabPlaceholderScreen(
             title: 'Chats',

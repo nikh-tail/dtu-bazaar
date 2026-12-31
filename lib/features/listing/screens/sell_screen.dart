@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -11,15 +12,18 @@ import '../../../shared/widgets/error_banner.dart';
 import '../../../shared/widgets/tactile_option_card.dart';
 import '../../../shared/widgets/tactile_press_wrapper.dart';
 import '../../../shared/widgets/tactile_primary_button.dart';
-import '../../auth/providers/auth_provider.dart';
-import '../../home/data/sample_marketplace_data.dart';
 import '../../home/models/marketplace_models.dart';
 import '../../home/providers/home_provider.dart';
 import '../services/sell_draft_service.dart';
 import 'sell_success_screen.dart';
 
 class SellScreen extends StatefulWidget {
-  const SellScreen({super.key});
+  const SellScreen({
+    super.key,
+    this.editingItem,
+  });
+
+  final ListingItem? editingItem;
 
   @override
   State<SellScreen> createState() => _SellScreenState();
@@ -49,6 +53,9 @@ class _SellScreenState extends State<SellScreen> {
   bool _isNegotiable = false;
   String? _meetupSpot;
   String? _permissionError;
+  String? _postError;
+
+  bool get _isEditing => widget.editingItem != null;
 
   static const List<({String label, String subtitle, IconData icon})>
       _conditions = [
@@ -85,7 +92,31 @@ class _SellScreenState extends State<SellScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkForSavedDraft());
+    final editing = widget.editingItem;
+    if (editing != null) {
+      _categoryId = editing.categoryId;
+      _titleController.text = editing.title;
+      _descriptionController.text = editing.description;
+      _condition = editing.condition;
+      _isFree = editing.isFree;
+      _isNegotiable = editing.isNegotiable;
+      if (!editing.isFree && editing.priceInr > 0) {
+        _priceController.text = editing.priceInr.toString();
+      }
+      final knownSpots = _meetupSpots
+          .where((s) => s.label != 'Other')
+          .map((s) => s.label)
+          .toSet();
+      if (knownSpots.contains(editing.meetupSpot)) {
+        _meetupSpot = editing.meetupSpot;
+      } else {
+        _meetupSpot = 'Other';
+        _customSpotController.text = editing.meetupSpot;
+      }
+      _step = _reviewStep;
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkForSavedDraft());
+    }
   }
 
   @override
@@ -187,6 +218,7 @@ class _SellScreenState extends State<SellScreen> {
   }
 
   Future<bool> _handleCloseRequest() async {
+    if (_isEditing) return true;
     if (!_hasUnsavedInput) return true;
 
     final choice = await showDialog<String>(
@@ -231,7 +263,7 @@ class _SellScreenState extends State<SellScreen> {
   bool _isStepValid(int stepIndex) {
     return switch (stepIndex) {
       0 => _categoryId != null,
-      1 => _photoPaths.isNotEmpty && _photoPaths.length <= 5,
+      1 => _isEditing || (_photoPaths.isNotEmpty && _photoPaths.length <= 5),
       2 => _titleController.text.trim().length >= 5 &&
           _titleController.text.trim().length <= 60 &&
           _descriptionController.text.trim().length >= 20 &&
@@ -324,55 +356,72 @@ class _SellScreenState extends State<SellScreen> {
     });
   }
 
-  ListingItem _buildListing() {
-    final profile = context.read<AuthProvider>().profile;
-    final firstName = (profile?.firstName ?? '').trim().isNotEmpty
-        ? profile!.firstName!.trim()
-        : (profile?.displayName ?? 'You');
-    final category = SampleMarketplaceData.categoryById(_categoryId!);
+  Future<void> _postListing() async {
+    if (_isPosting) return;
+    setState(() {
+      _isPosting = true;
+      _postError = null;
+    });
+
+    final home = context.read<HomeProvider>();
     final spot = _meetupSpot == 'Other'
         ? _customSpotController.text.trim()
         : _meetupSpot!;
     final price = _isFree ? 0 : int.parse(_priceController.text.trim());
+    final priceType =
+        _isFree ? 'free' : (_isNegotiable ? 'negotiable' : 'fixed');
 
-    return ListingItem(
-      id: 'local_${DateTime.now().microsecondsSinceEpoch}',
-      title: _titleController.text.trim(),
-      priceInr: price,
-      isNegotiable: !_isFree && _isNegotiable,
-      condition: _condition!,
-      categoryId: _categoryId!,
-      postedAgo: 'Just now',
-      sellerFirstName: firstName,
-      isJustListed: true,
-      photoIcon: category?.icon ?? Icons.shopping_bag_rounded,
-      photoBgColor: category?.tintColor ?? AppColors.emeraldSoft,
-      photoAccentColor: category?.accentColor ?? AppColors.emerald,
-      description: _descriptionController.text.trim(),
-      meetupSpot: spot,
-      photoPaths: List<String>.from(_photoPaths),
-      isOwnedByMe: true,
-    );
-  }
+    try {
+      if (_isEditing) {
+        final updated = await home.updateListing(
+          listingId: widget.editingItem!.id,
+          title: _titleController.text.trim(),
+          description: _descriptionController.text.trim(),
+          categoryId: _categoryId!,
+          condition: _condition!,
+          priceInr: price,
+          priceType: priceType,
+          meetupSpot: spot,
+        );
+        if (!mounted) return;
+        Navigator.of(context).pop(updated);
+        return;
+      }
 
-  Future<void> _postListing() async {
-    if (_isPosting) return;
-    setState(() => _isPosting = true);
+      final created = await home.createListing(
+        title: _titleController.text.trim(),
+        description: _descriptionController.text.trim(),
+        categoryId: _categoryId!,
+        condition: _condition!,
+        priceInr: price,
+        priceType: priceType,
+        meetupSpot: spot,
+        localPhotoPaths: List<String>.from(_photoPaths),
+      );
 
-    final item = _buildListing();
-    final home = context.read<HomeProvider>();
-    home.addListing(item);
-    home.clearFilters();
-    home.selectTab(0);
-    await _draftService.clearDraft();
+      await _draftService.clearDraft();
+      home.selectTab(0);
 
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(
-        builder: (_) => SellSuccessScreen(postedItem: item),
-      ),
-      (route) => route.isFirst,
-    );
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) => SellSuccessScreen(postedItem: created),
+        ),
+        (route) => route.isFirst,
+      );
+    } catch (_) {
+      if (!_isEditing) {
+        // Keep the draft safely on device so the user can retry later.
+        await _draftService.saveDraft(_currentDraft());
+      }
+      if (!mounted) return;
+      setState(() {
+        _isPosting = false;
+        _postError = _isEditing
+            ? 'Could not save changes. Check your connection and try again.'
+            : 'Could not upload your listing. Your draft is saved — tap Retry.';
+      });
+    }
   }
 
   @override
@@ -386,7 +435,9 @@ class _SellScreenState extends State<SellScreen> {
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 
     final String bottomLabel = _step == _reviewStep
-        ? 'Post listing'
+        ? (_postError != null
+            ? 'Retry'
+            : (_isEditing ? 'Save changes' : 'Post listing'))
         : (_editingFromReview
             ? 'Save & return to review'
             : (_step == _totalSteps - 1 ? 'Review listing' : 'Next'));
@@ -572,7 +623,7 @@ class _SellScreenState extends State<SellScreen> {
 
   // STEP 1: Category
   Widget _buildCategoryStep(TextTheme textTheme) {
-    final cats = SampleMarketplaceData.categories;
+    final cats = MarketplaceCategories.all;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1097,7 +1148,7 @@ class _SellScreenState extends State<SellScreen> {
   // REVIEW STEP
   Widget _buildReviewStep(TextTheme textTheme) {
     final category = _categoryId != null
-        ? SampleMarketplaceData.categoryById(_categoryId!)
+        ? MarketplaceCategories.byId(_categoryId!)
         : null;
     final priceText = _isFree
         ? 'Free'
@@ -1105,34 +1156,70 @@ class _SellScreenState extends State<SellScreen> {
     final meetup = _meetupSpot == 'Other'
         ? _customSpotController.text.trim()
         : (_meetupSpot ?? '');
+    final existingImages = widget.editingItem?.images ?? const [];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _stepHeader(
           textTheme,
-          'Review your listing',
-          'Check everything below as buyers will see it.',
+          _isEditing ? 'Edit your listing' : 'Review your listing',
+          _isEditing
+              ? 'Tap Edit on any section to update details.'
+              : 'Check everything below as buyers will see it.',
         ),
+        if (_postError != null) ...[
+          ErrorBanner(
+            message: _postError!,
+            onDismiss: () => setState(() => _postError = null),
+          ),
+          const SizedBox(height: 14),
+        ],
         _ReviewSection(
-          title: 'Photos (${_photoPaths.length})',
-          onEdit: () => _goToStep(1, fromReviewEdit: true),
+          title: _isEditing
+              ? 'Photos (${existingImages.length})'
+              : 'Photos (${_photoPaths.length})',
+          onEdit: _isEditing
+              ? () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Photos cannot be changed while editing.'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              : () => _goToStep(1, fromReviewEdit: true),
           child: SizedBox(
             height: 76,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _photoPaths.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (_, index) => ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.file(
-                  File(_photoPaths[index]),
-                  width: 76,
-                  height: 76,
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
+            child: _isEditing
+                ? ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: existingImages.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (_, index) => ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: CachedNetworkImage(
+                        imageUrl: existingImages[index].thumbUrl,
+                        width: 76,
+                        height: 76,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _photoPaths.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (_, index) => ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.file(
+                        File(_photoPaths[index]),
+                        width: 76,
+                        height: 76,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
           ),
         ),
         const SizedBox(height: 12),
