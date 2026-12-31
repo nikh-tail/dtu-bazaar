@@ -43,7 +43,7 @@ class ChatService {
     final rows = await _client
         .from('conversations')
         .select(
-          'id, listing_id, buyer_id, seller_id, last_message, last_message_at, buyer_unread, seller_unread, listings(title, price, price_type, status, listing_images(thumb_url, position))',
+          'id, listing_id, buyer_id, seller_id, last_message_text, last_message_at, buyer_unread, seller_unread, listings(title, price, price_type, status, listing_images(thumb_url, position))',
         )
         .or('buyer_id.eq.$uid,seller_id.eq.$uid')
         .order('last_message_at', ascending: false);
@@ -88,7 +88,7 @@ class ChatService {
         sellerId: sellerId,
         otherUserId: otherId,
         otherUserFirstName: names[otherId] ?? 'Student',
-        lastMessage: (row['last_message'] as String?) ?? '',
+        lastMessage: (row['last_message_text'] as String?) ?? '',
         lastMessageAt:
             DateTime.tryParse((row['last_message_at'] as String?) ?? '') ??
                 DateTime.now(),
@@ -182,7 +182,7 @@ class ChatService {
     final rows = await _client
         .from('offers')
         .select(
-          'id, conversation_id, listing_id, buyer_id, seller_id, amount, status, created_at',
+          'id, conversation_id, listing_id, sender_id, amount, status, created_at',
         )
         .eq('conversation_id', conversationId)
         .order('created_at', ascending: false);
@@ -196,7 +196,6 @@ class ChatService {
   Future<void> createOffer({
     required String conversationId,
     required String listingId,
-    required String sellerId,
     required int amountInr,
   }) async {
     final uid = currentUserId;
@@ -204,8 +203,7 @@ class ChatService {
     await _client.from('offers').insert({
       'conversation_id': conversationId,
       'listing_id': listingId,
-      'buyer_id': uid,
-      'seller_id': sellerId,
+      'sender_id': uid,
       'amount': amountInr,
       'status': 'pending',
     });

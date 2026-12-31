@@ -202,7 +202,6 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
       await context.read<ChatProvider>().service.createOffer(
             conversationId: widget.conversation.id,
             listingId: widget.conversation.listingId,
-            sellerId: widget.conversation.sellerId,
             amountInr: submitted,
           );
       _showSnack('Offer of ₹$submitted sent.');
@@ -370,8 +369,8 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                           ),
                           Text(
                             latestOffer.isPending
-                                ? (latestOffer.isBuyer
-                                    ? 'Waiting for seller response'
+                                ? (latestOffer.isMine
+                                    ? 'Waiting for response'
                                     : 'Accept or decline this offer')
                                 : (latestOffer.isAccepted
                                     ? 'Accepted'
@@ -388,7 +387,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                         ],
                       ),
                     ),
-                    if (!latestOffer.isBuyer && latestOffer.isPending) ...[
+                    if (!latestOffer.isMine && latestOffer.isPending) ...[
                       TextButton(
                         onPressed: () =>
                             _respondOffer(latestOffer, 'declined'),

@@ -106,23 +106,21 @@ class ListingOffer {
     required this.id,
     required this.conversationId,
     required this.listingId,
-    required this.buyerId,
-    required this.sellerId,
+    required this.senderId,
     required this.amountInr,
     required this.status,
     required this.createdAt,
-    required this.isBuyer,
+    required this.isMine,
   });
 
   final String id;
   final String conversationId;
   final String listingId;
-  final String buyerId;
-  final String sellerId;
+  final String senderId;
   final int amountInr;
   final String status; // 'pending', 'accepted', 'declined', 'withdrawn'
   final DateTime createdAt;
-  final bool isBuyer;
+  final bool isMine;
 
   bool get isPending => status == 'pending';
   bool get isAccepted => status == 'accepted';
@@ -132,18 +130,17 @@ class ListingOffer {
     Map<String, dynamic> json, {
     required String currentUserId,
   }) {
-    final buyerId = json['buyer_id'] as String;
+    final senderId = json['sender_id'] as String;
     return ListingOffer(
       id: json['id'] as String,
       conversationId: json['conversation_id'] as String,
       listingId: json['listing_id'] as String,
-      buyerId: buyerId,
-      sellerId: json['seller_id'] as String,
+      senderId: senderId,
       amountInr: (json['amount'] as num?)?.toInt() ?? 0,
       status: (json['status'] as String?) ?? 'pending',
       createdAt: DateTime.tryParse((json['created_at'] as String?) ?? '') ??
           DateTime.now(),
-      isBuyer: buyerId == currentUserId,
+      isMine: senderId == currentUserId,
     );
   }
 }
