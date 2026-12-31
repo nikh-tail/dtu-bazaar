@@ -6,12 +6,10 @@ import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/screens/home_placeholder_screen.dart';
-import 'features/auth/screens/login_screen.dart';
 import 'features/auth/screens/otp_screen.dart';
 import 'features/auth/screens/splash_screen.dart';
+import 'features/auth/screens/welcome_screen.dart';
 import 'features/auth/services/auth_service.dart';
-import 'features/onboarding/screens/onboarding_screen.dart';
-import 'features/onboarding/services/onboarding_service.dart';
 import 'features/update/services/app_update_service.dart';
 import 'features/update/widgets/update_bottom_sheet.dart';
 
@@ -25,7 +23,6 @@ class DtuBazaarApp extends StatefulWidget {
 class _DtuBazaarAppState extends State<DtuBazaarApp> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   final AppUpdateService _updateService = AppUpdateService();
-  final OnboardingService _onboardingService = OnboardingService();
   bool _hasCheckedForUpdate = false;
 
   @override
@@ -56,7 +53,6 @@ class _DtuBazaarAppState extends State<DtuBazaarApp> {
     return MultiProvider(
       providers: [
         Provider<AppUpdateService>.value(value: _updateService),
-        Provider<OnboardingService>.value(value: _onboardingService),
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(authService: AuthService()),
         ),
@@ -81,30 +77,15 @@ class _AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<_AuthGate> {
   bool _minSplashElapsed = false;
-  bool? _hasSeenOnboarding;
   Timer? _splashTimer;
 
   @override
   void initState() {
     super.initState();
-    // Short ~900ms window so the splash fade/scale completes cleanly while session restores.
     _splashTimer = Timer(const Duration(milliseconds: 900), () {
       if (!mounted) return;
       setState(() => _minSplashElapsed = true);
     });
-    _loadOnboardingFlag();
-  }
-
-  Future<void> _loadOnboardingFlag() async {
-    final seen = await context.read<OnboardingService>().hasSeenOnboarding();
-    if (!mounted) return;
-    setState(() => _hasSeenOnboarding = seen);
-  }
-
-  Future<void> _completeOnboarding() async {
-    await context.read<OnboardingService>().markOnboardingSeen();
-    if (!mounted) return;
-    setState(() => _hasSeenOnboarding = true);
   }
 
   @override
@@ -122,12 +103,11 @@ class _AuthGateState extends State<_AuthGate> {
       (provider) => provider.pendingOtpEmail != null,
     );
 
-    if (status == AuthStatus.initializing ||
-        !_minSplashElapsed ||
-        _hasSeenOnboarding == null) {
+    if (status == AuthStatus.initializing || !_minSplashElapsed) {
       return const SplashScreen();
     }
 
+    // Quick details is not built yet, so signed-in users go straight to Home.
     if (status == AuthStatus.authenticated) {
       return const HomePlaceholderScreen();
     }
@@ -136,10 +116,6 @@ class _AuthGateState extends State<_AuthGate> {
       return const OtpScreen();
     }
 
-    if (_hasSeenOnboarding == false) {
-      return OnboardingScreen(onComplete: _completeOnboarding);
-    }
-
-    return const LoginScreen();
+    return const WelcomeScreen();
   }
 }

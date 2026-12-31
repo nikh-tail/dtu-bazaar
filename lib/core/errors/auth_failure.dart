@@ -33,20 +33,32 @@ class AuthFailure implements Exception {
         message: 'No internet connection. Check your network and try again.',
       );
 
-  static AuthFailure invalidEmail([String? message]) => AuthFailure(
+  static AuthFailure invalidEmail() => const AuthFailure(
         type: AuthFailureType.invalidEmail,
-        message: message ?? 'Please enter a valid email address.',
+        message: 'Please enter a valid email address.',
       );
 
-  static AuthFailure domainNotAllowed([String? serverMessage]) => AuthFailure(
+  static AuthFailure aliasNotAllowed() => const AuthFailure(
         type: AuthFailureType.domainNotAllowed,
-        message: serverMessage ??
-            'This email domain is not allowed. Only DTU email (@dtu.ac.in, @delhitechnologicaluniversity.edu) or Gmail (@gmail.com) is accepted.',
+        message:
+            'Email aliases with "+" are not allowed. Use your main DTU email or Gmail.',
+      );
+
+  static AuthFailure domainNotAllowed() => const AuthFailure(
+        type: AuthFailureType.domainNotAllowed,
+        message:
+            'Only DTU email (@dtu.ac.in, @delhitechnologicaluniversity.edu) or Gmail (@gmail.com) is accepted.',
+      );
+
+  static AuthFailure emailSendFailed() => const AuthFailure(
+        type: AuthFailureType.unknown,
+        message: "We couldn't send the code. Try again or use Google.",
       );
 
   static AuthFailure invalidOrExpiredOtp() => const AuthFailure(
         type: AuthFailureType.invalidOrExpiredOtp,
-        message: 'Invalid or expired code. Please check the 6-digit code or resend a new one.',
+        message:
+            'Invalid or expired code. Please check the 6-digit code or resend a new one.',
       );
 
   static AuthFailure rateLimited() => const AuthFailure(
@@ -86,14 +98,20 @@ class AuthFailure implements Exception {
       final msg = error.message.toLowerCase();
       final status = error.statusCode;
 
+      if (_looksLikeEmailSendFailure(msg)) {
+        return AuthFailure.emailSendFailed();
+      }
       if (_looksLikeRateLimit(msg, status)) {
         return AuthFailure.rateLimited();
       }
       if (_looksLikeInvalidOtp(msg)) {
         return AuthFailure.invalidOrExpiredOtp();
       }
+      if (_looksLikeAliasRestriction(msg)) {
+        return AuthFailure.aliasNotAllowed();
+      }
       if (_looksLikeDomainRestriction(msg, status)) {
-        return AuthFailure.domainNotAllowed(error.message);
+        return AuthFailure.domainNotAllowed();
       }
       if (_looksLikeInvalidEmail(msg)) {
         return AuthFailure.invalidEmail();
@@ -101,20 +119,9 @@ class AuthFailure implements Exception {
       if (_looksLikeNetworkError(msg)) {
         return AuthFailure.noInternet();
       }
-      if (msg.contains('error sending confirmation email') ||
-          msg.contains('error sending magic link email') ||
-          msg.contains('error sending email')) {
-        return const AuthFailure(
-          type: AuthFailureType.unknown,
-          message:
-              'Could not send the verification email right now. Please try again shortly.',
-        );
-      }
-      return AuthFailure(
+      return const AuthFailure(
         type: AuthFailureType.unknown,
-        message: error.message.isNotEmpty && !error.message.trim().startsWith('{')
-            ? error.message
-            : 'Authentication failed. Please try again.',
+        message: 'Authentication failed. Please try again.',
       );
     }
 
@@ -122,11 +129,17 @@ class AuthFailure implements Exception {
     if (_looksLikeNetworkError(raw)) {
       return AuthFailure.noInternet();
     }
+    if (_looksLikeEmailSendFailure(raw)) {
+      return AuthFailure.emailSendFailed();
+    }
     if (_looksLikeRateLimit(raw, null)) {
       return AuthFailure.rateLimited();
     }
     if (_looksLikeInvalidOtp(raw)) {
       return AuthFailure.invalidOrExpiredOtp();
+    }
+    if (_looksLikeAliasRestriction(raw)) {
+      return AuthFailure.aliasNotAllowed();
     }
     if (_looksLikeDomainRestriction(raw, null)) {
       return AuthFailure.domainNotAllowed();
@@ -147,6 +160,14 @@ class AuthFailure implements Exception {
         text.contains('clientexception') ||
         text.contains('timed out') ||
         text.contains('no internet');
+  }
+
+  static bool _looksLikeEmailSendFailure(String text) {
+    return text.contains('error sending confirmation email') ||
+        text.contains('error sending magic link email') ||
+        text.contains('error sending recovery email') ||
+        text.contains('error sending email') ||
+        text.contains('smtp');
   }
 
   static bool _looksLikeRateLimit(String text, String? statusCode) {
@@ -172,6 +193,10 @@ class AuthFailure implements Exception {
         text.contains('valid email address');
   }
 
+  static bool _looksLikeAliasRestriction(String text) {
+    return text.contains('aliases containing');
+  }
+
   static bool _looksLikeDomainRestriction(String text, String? statusCode) {
     if (statusCode == '403') return true;
     return text.contains('domain not allowed') ||
@@ -179,8 +204,7 @@ class AuthFailure implements Exception {
         text.contains('dtu email') ||
         text.contains('not allowed to sign up') ||
         text.contains('email domain') ||
-        text.contains('allowed_domains') ||
-        text.contains('aliases containing');
+        text.contains('allowed_domains');
   }
 
   @override

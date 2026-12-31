@@ -1,25 +1,23 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/brand_wordmark.dart';
+import '../../../shared/widgets/error_banner.dart';
 import '../../../shared/widgets/primary_button.dart';
-import 'legal_placeholder_screen.dart';
+import '../../onboarding/screens/legal_placeholder_screen.dart';
+import '../providers/auth_provider.dart';
 
-class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({
-    super.key,
-    required this.onComplete,
-  });
-
-  final VoidCallback onComplete;
+class WelcomeScreen extends StatefulWidget {
+  const WelcomeScreen({super.key});
 
   @override
-  State<OnboardingScreen> createState() => _OnboardingScreenState();
+  State<WelcomeScreen> createState() => _WelcomeScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen>
+class _WelcomeScreenState extends State<WelcomeScreen>
     with TickerProviderStateMixin {
   late final AnimationController _entranceController;
   late final AnimationController _floatController;
@@ -40,7 +38,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     super.initState();
     _entranceController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 850),
     );
     _floatController = AnimationController(
       vsync: this,
@@ -52,7 +50,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       curve: const Interval(0.10, 0.55, curve: Curves.easeOut),
     );
     _headlineSlide = Tween<Offset>(
-      begin: const Offset(0, 0.18),
+      begin: const Offset(0, 0.16),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(
@@ -63,29 +61,29 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
     _bodyFade = CurvedAnimation(
       parent: _entranceController,
-      curve: const Interval(0.28, 0.72, curve: Curves.easeOut),
+      curve: const Interval(0.26, 0.72, curve: Curves.easeOut),
     );
     _bodySlide = Tween<Offset>(
-      begin: const Offset(0, 0.18),
+      begin: const Offset(0, 0.16),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(
         parent: _entranceController,
-        curve: const Interval(0.28, 0.72, curve: Curves.easeOutCubic),
+        curve: const Interval(0.26, 0.72, curve: Curves.easeOutCubic),
       ),
     );
 
     _actionsFade = CurvedAnimation(
       parent: _entranceController,
-      curve: const Interval(0.46, 1.0, curve: Curves.easeOut),
+      curve: const Interval(0.42, 1.0, curve: Curves.easeOut),
     );
     _actionsSlide = Tween<Offset>(
-      begin: const Offset(0, 0.18),
+      begin: const Offset(0, 0.16),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(
         parent: _entranceController,
-        curve: const Interval(0.46, 1.0, curve: Curves.easeOutCubic),
+        curve: const Interval(0.42, 1.0, curve: Curves.easeOutCubic),
       ),
     );
 
@@ -150,9 +148,23 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
+  Future<void> _openEmailSheet() async {
+    context.read<AuthProvider>().clearError();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => const _EmailSignInSheet(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final auth = context.watch<AuthProvider>();
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -176,12 +188,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 child: IntrinsicHeight(
                   child: Stack(
                     children: [
-                      // Top brand gradient fading into background
                       Positioned(
                         top: 0,
                         left: 0,
                         right: 0,
-                        height: (constraints.maxHeight * 0.56).clamp(280.0, 460.0),
+                        height:
+                            (constraints.maxHeight * 0.56).clamp(280.0, 460.0),
                         child: const DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: AppColors.brandGradient,
@@ -221,13 +233,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                               _RevealItem(
                                 reduceMotion: reduceMotion,
                                 fade: _bodyFade,
                                 slide: _bodySlide,
                                 child: Text(
-                                  "The second-hand marketplace for DTU students' books, gadgets, cycles and hostel essentials.",
+                                  'Books, gadgets, cycles and hostel essentials for DTU students.',
                                   textAlign: TextAlign.center,
                                   style: textTheme.bodyMedium?.copyWith(
                                     color: AppColors.textSecondary,
@@ -235,26 +247,43 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 28),
+                              const SizedBox(height: 24),
                               _RevealItem(
                                 reduceMotion: reduceMotion,
                                 fade: _actionsFade,
                                 slide: _actionsSlide,
                                 child: Column(
                                   children: [
+                                    if (auth.errorMessage != null) ...[
+                                      ErrorBanner(
+                                        message: auth.errorMessage!,
+                                        onDismiss: auth.clearError,
+                                      ),
+                                      const SizedBox(height: 14),
+                                    ],
                                     PrimaryButton(
-                                      label: 'Get Started',
-                                      onPressed: widget.onComplete,
+                                      label: 'Continue with Google',
+                                      isLoading: auth.isGoogleLoading,
+                                      onPressed: auth.isLoading
+                                          ? null
+                                          : auth.signInWithGoogle,
+                                      leading: const _GoogleBadge(),
                                     ),
                                     const SizedBox(height: 12),
                                     SizedBox(
                                       width: double.infinity,
                                       height: 52,
                                       child: ElevatedButton(
-                                        onPressed: widget.onComplete,
+                                        onPressed: auth.isLoading
+                                            ? null
+                                            : _openEmailSheet,
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: AppColors.border,
                                           foregroundColor: AppColors.textPrimary,
+                                          disabledBackgroundColor:
+                                              AppColors.border,
+                                          disabledForegroundColor:
+                                              AppColors.textSecondary,
                                           elevation: 0,
                                           shape: RoundedRectangleBorder(
                                             borderRadius:
@@ -267,7 +296,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                           ),
                                         ),
                                         child: const Text(
-                                          'I already have an account',
+                                          'Continue with email',
                                         ),
                                       ),
                                     ),
@@ -292,7 +321,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                               fontWeight: FontWeight.w600,
                                               decoration:
                                                   TextDecoration.underline,
-                                              decorationColor: AppColors.emerald,
+                                              decorationColor:
+                                                  AppColors.emerald,
                                             ),
                                           ),
                                           const TextSpan(text: ' and '),
@@ -304,7 +334,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                               fontWeight: FontWeight.w600,
                                               decoration:
                                                   TextDecoration.underline,
-                                              decorationColor: AppColors.emerald,
+                                              decorationColor:
+                                                  AppColors.emerald,
                                             ),
                                           ),
                                         ],
@@ -323,6 +354,166 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _EmailSignInSheet extends StatefulWidget {
+  const _EmailSignInSheet();
+
+  @override
+  State<_EmailSignInSheet> createState() => _EmailSignInSheetState();
+}
+
+class _EmailSignInSheetState extends State<_EmailSignInSheet> {
+  final TextEditingController _emailController = TextEditingController();
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit(AuthProvider auth) async {
+    FocusScope.of(context).unfocus();
+    final sent = await auth.sendEmailOtp(_emailController.text);
+    if (sent && mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final auth = context.watch<AuthProvider>();
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(bottom: keyboardInset),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'Continue with email',
+                style: textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Use your DTU email (@dtu.ac.in) or Gmail (@gmail.com).',
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                  height: 1.4,
+                ),
+              ),
+              if (auth.errorMessage != null) ...[
+                const SizedBox(height: 14),
+                ErrorBanner(
+                  message: auth.errorMessage!,
+                  onDismiss: auth.clearError,
+                ),
+              ],
+              const SizedBox(height: 16),
+              TextField(
+                controller: _emailController,
+                enabled: !auth.isLoading,
+                autofocus: true,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.done,
+                autocorrect: false,
+                enableSuggestions: false,
+                autofillHints: const [AutofillHints.email],
+                onSubmitted: (_) => _submit(auth),
+                style: textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textPrimary,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Email address',
+                  hintText: 'you@dtu.ac.in or you@gmail.com',
+                  hintStyle: textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.mail_outline_rounded,
+                    size: 20,
+                    color: AppColors.textSecondary,
+                  ),
+                  filled: true,
+                  fillColor: AppColors.background,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: AppColors.emerald,
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              PrimaryButton(
+                label: 'Send code',
+                isLoading: auth.isSendingOtp,
+                onPressed: auth.isLoading ? null : () => _submit(auth),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GoogleBadge extends StatelessWidget {
+  const _GoogleBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        shape: BoxShape.circle,
+      ),
+      child: const Text(
+        'G',
+        style: TextStyle(
+          color: AppColors.textPrimary,
+          fontSize: 13,
+          fontWeight: FontWeight.w800,
+          height: 1,
         ),
       ),
     );

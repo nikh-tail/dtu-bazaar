@@ -249,9 +249,7 @@ class AuthProvider extends ChangeNotifier {
       return AuthFailure.invalidEmail();
     }
     if (email.contains('+')) {
-      return AuthFailure.domainNotAllowed(
-        'Email aliases containing "+" are not allowed. Please use your primary DTU email or Gmail address.',
-      );
+      return AuthFailure.aliasNotAllowed();
     }
     final domain = email.split('@').last;
     final isAllowed = _exactAllowedDomains.contains(domain) ||
