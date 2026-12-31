@@ -5,13 +5,14 @@ import 'package:provider/provider.dart';
 
 import 'core/theme/app_theme.dart';
 import 'features/auth/providers/auth_provider.dart';
-import 'features/auth/screens/home_placeholder_screen.dart';
 import 'features/auth/screens/otp_screen.dart';
 import 'features/auth/screens/profile_retry_screen.dart';
 import 'features/auth/screens/quick_details_screen.dart';
 import 'features/auth/screens/splash_screen.dart';
 import 'features/auth/screens/welcome_screen.dart';
 import 'features/auth/services/auth_service.dart';
+import 'features/home/providers/home_provider.dart';
+import 'features/home/screens/main_shell_screen.dart';
 import 'features/update/services/app_update_service.dart';
 import 'features/update/widgets/update_bottom_sheet.dart';
 
@@ -57,6 +58,9 @@ class _DtuBazaarAppState extends State<DtuBazaarApp> {
         Provider<AppUpdateService>.value(value: _updateService),
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(authService: AuthService()),
+        ),
+        ChangeNotifierProvider<HomeProvider>(
+          create: (_) => HomeProvider(),
         ),
       ],
       child: MaterialApp(
@@ -122,7 +126,7 @@ class _AuthGateState extends State<_AuthGate> {
       if (!isProfileComplete) {
         return const QuickDetailsScreen();
       }
-      return const HomePlaceholderScreen();
+      return const MainShellScreen();
     }
 
     if (hasPendingOtp) {

@@ -79,33 +79,16 @@ class _HomePlaceholderScreenState extends State<HomePlaceholderScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('DTU Bazaar'),
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: AppColors.emeraldSoft,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              'Module 1',
-              style: textTheme.labelSmall?.copyWith(
-                color: AppColors.emerald,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
+        title: const Text('Profile'),
       ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - 40,
+                  minHeight: (constraints.maxHeight - 130).clamp(0, double.infinity),
                 ),
                 child: IntrinsicHeight(
                   child: Column(
