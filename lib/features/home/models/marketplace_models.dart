@@ -100,6 +100,8 @@ class ListingImage {
     required this.storagePath,
     required this.thumbPath,
     required this.position,
+    this.provider = 'supabase',
+    this.fileId,
   });
 
   final String id;
@@ -108,6 +110,8 @@ class ListingImage {
   final String storagePath;
   final String thumbPath;
   final int position;
+  final String provider; // 'supabase' | 'imagekit'
+  final String? fileId;
 
   factory ListingImage.fromJson(Map<String, dynamic> json) => ListingImage(
         id: json['id'] as String,
@@ -116,6 +120,8 @@ class ListingImage {
         storagePath: (json['storage_path'] as String?) ?? '',
         thumbPath: (json['thumb_path'] as String?) ?? '',
         position: (json['position'] as num?)?.toInt() ?? 0,
+        provider: (json['provider'] as String?) ?? 'supabase',
+        fileId: json['file_id'] as String?,
       );
 }
 

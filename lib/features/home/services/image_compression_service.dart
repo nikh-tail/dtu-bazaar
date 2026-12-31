@@ -2,52 +2,75 @@ import 'dart:typed_data';
 
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 
-class CompressedPhotoPair {
-  const CompressedPhotoPair({
-    required this.fullBytes,
-    required this.thumbBytes,
+class CompressedPhoto {
+  const CompressedPhoto({
+    required this.bytes,
+    required this.mimeType,
+    required this.extension,
   });
 
-  final Uint8List fullBytes;
-  final Uint8List thumbBytes;
+  final Uint8List bytes;
+  final String mimeType;
+  final String extension;
 }
 
-/// Compresses each listing image to ~200 KB (max 1080px) plus a small thumbnail
-/// (max 360px) to stay comfortably within Supabase's free Storage plan.
+/// Compresses each listing image to WebP (max 1280px, ~100–200 KB target).
+/// Preserves aspect ratio and orientation, strips camera metadata (keepExif: false).
+/// ImageKit generates thumbnails dynamically via CDN transforms (`?tr=w-360,q-65,f-webp`),
+/// so only one optimized file is stored per photo.
 class ImageCompressionService {
-  static const int _targetMaxBytes = 220 * 1024;
+  static const int _targetMaxBytes = 200 * 1024;
 
-  Future<CompressedPhotoPair> compressForUpload(String filePath) async {
-    Uint8List? full;
-    for (final quality in const [75, 62, 50, 38]) {
+  Future<CompressedPhoto> compressForUpload(String filePath) async {
+    Uint8List? best;
+
+    // Prefer WebP for smaller size & sharper quality on Android.
+    for (final quality in const [78, 66, 54, 42]) {
       final result = await FlutterImageCompress.compressWithFile(
         filePath,
-        minWidth: 1080,
-        minHeight: 1080,
+        minWidth: 1280,
+        minHeight: 1280,
         quality: quality,
-        format: CompressFormat.jpeg,
+        format: CompressFormat.webp,
+        keepExif: false,
       );
-      if (result != null) {
-        full = result;
-        if (result.lengthInBytes <= _targetMaxBytes) break;
+      if (result != null && result.isNotEmpty) {
+        best = result;
+        if (result.lengthInBytes <= _targetMaxBytes) {
+          return CompressedPhoto(
+            bytes: result,
+            mimeType: 'image/webp',
+            extension: 'webp',
+          );
+        }
       }
     }
 
-    final thumb = await FlutterImageCompress.compressWithFile(
-      filePath,
-      minWidth: 360,
-      minHeight: 360,
-      quality: 65,
-      format: CompressFormat.jpeg,
-    );
+    if (best != null) {
+      return CompressedPhoto(
+        bytes: best,
+        mimeType: 'image/webp',
+        extension: 'webp',
+      );
+    }
 
-    if (full == null || thumb == null) {
+    // Fallback to JPEG if a device codec fails WebP encoding.
+    final jpeg = await FlutterImageCompress.compressWithFile(
+      filePath,
+      minWidth: 1280,
+      minHeight: 1280,
+      quality: 72,
+      format: CompressFormat.jpeg,
+      keepExif: false,
+    );
+    if (jpeg == null || jpeg.isEmpty) {
       throw Exception('Could not compress one of the selected photos.');
     }
 
-    return CompressedPhotoPair(
-      fullBytes: full,
-      thumbBytes: thumb,
+    return CompressedPhoto(
+      bytes: jpeg,
+      mimeType: 'image/jpeg',
+      extension: 'jpg',
     );
   }
 }

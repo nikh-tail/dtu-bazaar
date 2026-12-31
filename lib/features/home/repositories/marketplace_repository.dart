@@ -2,24 +2,30 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/marketplace_models.dart';
 import '../services/image_compression_service.dart';
+import '../services/imagekit_service.dart';
 
 /// Single Supabase data source for listings, images, saved items, wanted posts,
-/// reports, and blocks. Never exposes other users' email, gender, hostel, or phone.
+/// reports, and blocks. Uses ImageKit (via `imagekit-auth` Edge Function) for
+/// new image uploads and deletions, keeping backward compatibility with legacy
+/// Supabase Storage rows.
 class MarketplaceRepository {
   MarketplaceRepository({
     SupabaseClient? client,
     ImageCompressionService? compressionService,
+    ImageKitService? imageKitService,
   })  : _client = client ?? Supabase.instance.client,
-        _compression = compressionService ?? ImageCompressionService();
+        _compression = compressionService ?? ImageCompressionService(),
+        _imageKit = imageKitService ?? ImageKitService();
 
   final SupabaseClient _client;
   final ImageCompressionService _compression;
+  final ImageKitService _imageKit;
 
   static const String _bucket = 'listing-images';
   static const int pageSize = 20;
 
   static const String _listingSelect =
-      'id, seller_id, title, description, category, condition, price, price_type, meetup_spot, status, created_at, listing_images(id, image_url, thumb_url, storage_path, thumb_path, position)';
+      'id, seller_id, title, description, category, condition, price, price_type, meetup_spot, status, created_at, listing_images(id, image_url, thumb_url, storage_path, thumb_path, position, provider, file_id)';
 
   String? get currentUserId => _client.auth.currentUser?.id;
 
@@ -182,9 +188,13 @@ class MarketplaceRepository {
     }
   }
 
-  /// Compresses photos (~200 KB + thumbnail), uploads them to the user's own
-  /// Storage folder, inserts listing + listing_images. On any failure, deletes
-  /// all uploaded files so no orphan files are left behind.
+  /// Draft-first ImageKit upload workflow:
+  /// 1. Insert listing as `draft`.
+  /// 2. Compress each photo to WebP (~100–200 KB) and upload to ImageKit using
+  ///    a short-lived server-signed token from `imagekit-auth`.
+  /// 3. Insert `listing_images` metadata rows with CDN detail & thumbnail URLs.
+  /// 4. Publish listing (`status = 'active'`).
+  /// On any failure, deletes uploaded ImageKit files + draft row (no orphans).
   Future<ListingItem> createListing({
     required String title,
     required String description,
@@ -198,51 +208,10 @@ class MarketplaceRepository {
     final uid = currentUserId;
     if (uid == null) throw Exception('You must be signed in to post.');
 
-    final uploadedPaths = <String>[];
+    final uploadedFileIds = <String>[];
     String? createdListingId;
 
     try {
-      final stamp = DateTime.now().millisecondsSinceEpoch;
-      final imageRecords = <Map<String, dynamic>>[];
-
-      for (var i = 0; i < localPhotoPaths.length; i++) {
-        final pair = await _compression.compressForUpload(localPhotoPaths[i]);
-        final fullPath = '$uid/${stamp}_$i.jpg';
-        final thumbPath = '$uid/${stamp}_${i}_thumb.jpg';
-
-        await _client.storage.from(_bucket).uploadBinary(
-              fullPath,
-              pair.fullBytes,
-              fileOptions: const FileOptions(
-                contentType: 'image/jpeg',
-                upsert: true,
-              ),
-            );
-        uploadedPaths.add(fullPath);
-
-        await _client.storage.from(_bucket).uploadBinary(
-              thumbPath,
-              pair.thumbBytes,
-              fileOptions: const FileOptions(
-                contentType: 'image/jpeg',
-                upsert: true,
-              ),
-            );
-        uploadedPaths.add(thumbPath);
-
-        final imageUrl = _client.storage.from(_bucket).getPublicUrl(fullPath);
-        final thumbUrl = _client.storage.from(_bucket).getPublicUrl(thumbPath);
-
-        imageRecords.add({
-          'owner_id': uid,
-          'image_url': imageUrl,
-          'thumb_url': thumbUrl,
-          'storage_path': fullPath,
-          'thumb_path': thumbPath,
-          'position': i,
-        });
-      }
-
       final inserted = await _client
           .from('listings')
           .insert({
@@ -254,18 +223,49 @@ class MarketplaceRepository {
             'price': priceType == 'free' ? 0 : priceInr,
             'price_type': priceType,
             'meetup_spot': meetupSpot.trim(),
-            'status': 'active',
+            'status': 'draft',
           })
           .select('id')
           .single();
 
       createdListingId = inserted['id'] as String;
 
-      for (final rec in imageRecords) {
-        rec['listing_id'] = createdListingId;
+      final stamp = DateTime.now().millisecondsSinceEpoch;
+      final imageRecords = <Map<String, dynamic>>[];
+
+      for (var i = 0; i < localPhotoPaths.length; i++) {
+        final photo = await _compression.compressForUpload(localPhotoPaths[i]);
+        final fileName = 'img_${stamp}_$i.${photo.extension}';
+
+        final uploaded = await _imageKit.uploadListingImage(
+          listingId: createdListingId,
+          bytes: photo.bytes,
+          fileName: fileName,
+        );
+        uploadedFileIds.add(uploaded.fileId);
+
+        imageRecords.add({
+          'listing_id': createdListingId,
+          'owner_id': uid,
+          'provider': 'imagekit',
+          'file_id': uploaded.fileId,
+          'image_url': uploaded.url,
+          'thumb_url': uploaded.thumbUrl,
+          'storage_path': uploaded.filePath,
+          'thumb_path': uploaded.filePath,
+          'mime_type': photo.mimeType,
+          'width': uploaded.width,
+          'height': uploaded.height,
+          'file_size': uploaded.size ?? photo.bytes.lengthInBytes,
+          'position': i,
+        });
       }
 
       await _client.from('listing_images').insert(imageRecords);
+      await _client
+          .from('listings')
+          .update({'status': 'active'})
+          .eq('id', createdListingId);
 
       final hydrated = await fetchListingById(createdListingId);
       if (hydrated == null) {
@@ -273,10 +273,13 @@ class MarketplaceRepository {
       }
       return hydrated;
     } catch (error) {
-      // Clean up orphan Storage files and partial DB row on failure.
-      if (uploadedPaths.isNotEmpty) {
+      // Clean up orphan ImageKit files and draft DB row on failure.
+      if (uploadedFileIds.isNotEmpty) {
         try {
-          await _client.storage.from(_bucket).remove(uploadedPaths);
+          await _imageKit.deleteFiles(
+            fileIds: uploadedFileIds,
+            listingId: createdListingId,
+          );
         } catch (_) {}
       }
       if (createdListingId != null) {
@@ -321,17 +324,30 @@ class MarketplaceRepository {
   }
 
   Future<void> deleteListingWithImages(ListingItem listing) async {
-    final paths = <String>[];
+    final imageKitIds = <String>[];
+    final legacyPaths = <String>[];
+
     for (final img in listing.images) {
-      if (img.storagePath.isNotEmpty) paths.add(img.storagePath);
-      if (img.thumbPath.isNotEmpty) paths.add(img.thumbPath);
-    }
-    if (paths.isNotEmpty) {
-      try {
-        await _client.storage.from(_bucket).remove(paths);
-      } catch (_) {
-        // Proceed with DB delete even if a storage object was already removed.
+      if (img.provider == 'imagekit' && (img.fileId ?? '').isNotEmpty) {
+        imageKitIds.add(img.fileId!);
+      } else {
+        if (img.storagePath.isNotEmpty) legacyPaths.add(img.storagePath);
+        if (img.thumbPath.isNotEmpty) legacyPaths.add(img.thumbPath);
       }
+    }
+
+    if (imageKitIds.isNotEmpty) {
+      try {
+        await _imageKit.deleteFiles(
+          fileIds: imageKitIds,
+          listingId: listing.id,
+        );
+      } catch (_) {}
+    }
+    if (legacyPaths.isNotEmpty) {
+      try {
+        await _client.storage.from(_bucket).remove(legacyPaths);
+      } catch (_) {}
     }
     await _client.from('listings').delete().eq('id', listing.id);
   }
