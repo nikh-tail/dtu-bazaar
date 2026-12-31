@@ -83,6 +83,13 @@ abstract final class SampleMarketplaceData {
     ),
   ];
 
+  static MarketplaceCategory? categoryById(String id) {
+    for (final c in categories) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
   static const List<ListingItem> listings = [
     ListingItem(
       id: 'l1',
@@ -97,6 +104,9 @@ abstract final class SampleMarketplaceData {
       photoIcon: Icons.calculate_rounded,
       photoBgColor: AppColors.emeraldSoft,
       photoAccentColor: AppColors.emerald,
+      meetupSpot: 'Library',
+      description:
+          'Used for two semesters only. All keys, solar panel, and display work perfectly. Includes the original slide-on protective cover. Happy to let you test calculations before buying.',
     ),
     ListingItem(
       id: 'l2',
@@ -111,6 +121,9 @@ abstract final class SampleMarketplaceData {
       photoIcon: Icons.square_foot_rounded,
       photoBgColor: AppColors.iconTintNeutral,
       photoAccentColor: AppColors.deepEmerald,
+      meetupSpot: 'Canteen',
+      description:
+          'Standard stainless steel mini drafter with tight clamps and clear markings. Ideal for 1st-year engineering drawing labs. Comes with carry pouch.',
     ),
     ListingItem(
       id: 'l3',
@@ -125,6 +138,9 @@ abstract final class SampleMarketplaceData {
       photoIcon: Icons.menu_book_rounded,
       photoBgColor: AppColors.emeraldSoft,
       photoAccentColor: AppColors.deepEmerald,
+      meetupSpot: 'Library',
+      description:
+          'Introduction to Algorithms by Cormen et al. Clean pages with no missing sheets and very light pencil underlining in the first two chapters. Great for DSA & placement prep.',
     ),
     ListingItem(
       id: 'l4',
@@ -139,6 +155,9 @@ abstract final class SampleMarketplaceData {
       photoIcon: Icons.pedal_bike_rounded,
       photoBgColor: AppColors.iconTintNeutral,
       photoAccentColor: AppColors.emerald,
+      meetupSpot: 'Sports Complex',
+      description:
+          'Reliable daily campus commute cycle. Brakes and chain were serviced last month, tyres hold air well, includes a sturdy cable lock and bell.',
     ),
     ListingItem(
       id: 'l5',
@@ -153,6 +172,9 @@ abstract final class SampleMarketplaceData {
       photoIcon: Icons.description_rounded,
       photoBgColor: AppColors.emeraldSoft,
       photoAccentColor: AppColors.emerald,
+      meetupSpot: 'Main Gate',
+      description:
+          'Complete semester handwritten notes covering optics, quantum mechanics, and electromagnetism plus solved previous year questions. Giving away free to a junior.',
     ),
     ListingItem(
       id: 'l6',
@@ -167,6 +189,9 @@ abstract final class SampleMarketplaceData {
       photoIcon: Icons.lightbulb_outline_rounded,
       photoBgColor: AppColors.iconTintNeutral,
       photoAccentColor: AppColors.deepEmerald,
+      meetupSpot: 'Canteen',
+      description:
+          'Rechargeable LED study lamp with 3 brightness levels and flexible neck. Barely used, battery lasts through long late-night study sessions.',
     ),
     ListingItem(
       id: 'l7',
@@ -181,6 +206,9 @@ abstract final class SampleMarketplaceData {
       photoIcon: Icons.science_rounded,
       photoBgColor: AppColors.emeraldSoft,
       photoAccentColor: AppColors.emerald,
+      meetupSpot: 'Main Gate',
+      description:
+          'Clean white cotton lab coat with front pockets, freshly washed and ironed. Size M fits comfortably over t-shirts and shirts.',
     ),
     ListingItem(
       id: 'l8',
@@ -195,6 +223,9 @@ abstract final class SampleMarketplaceData {
       photoIcon: Icons.checkroom_rounded,
       photoBgColor: AppColors.iconTintNeutral,
       photoAccentColor: AppColors.deepEmerald,
+      meetupSpot: 'Sports Complex',
+      description:
+          'Warm fleece-lined hoodie bought during winter fest. Worn only twice, zero fading or loose threads.',
     ),
   ];
 

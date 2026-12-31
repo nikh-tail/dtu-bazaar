@@ -42,6 +42,12 @@ class ListingItem {
     required this.photoIcon,
     required this.photoBgColor,
     required this.photoAccentColor,
+    this.description =
+        'Well-kept campus item available for quick handoff inside DTU.',
+    this.meetupSpot = 'Main Gate',
+    this.photoPaths = const [],
+    this.isOwnedByMe = false,
+    this.isSold = false,
   });
 
   final String id;
@@ -56,9 +62,51 @@ class ListingItem {
   final IconData photoIcon;
   final Color photoBgColor;
   final Color photoAccentColor;
+  final String description;
+  final String meetupSpot;
+  final List<String> photoPaths;
+  final bool isOwnedByMe;
+  final bool isSold;
 
   bool get isFree => priceInr == 0;
   String get priceLabel => isFree ? 'Free' : '₹$priceInr';
+  int get photoCount => photoPaths.isNotEmpty ? photoPaths.length : 1;
+
+  String get sellerInitials {
+    final trimmed = sellerFirstName.trim();
+    if (trimmed.isEmpty) return 'DS';
+    final parts = trimmed.split(RegExp(r'\s+'));
+    if (parts.length == 1) {
+      return parts.first
+          .substring(0, parts.first.length >= 2 ? 2 : 1)
+          .toUpperCase();
+    }
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  ListingItem copyWith({
+    bool? isSold,
+  }) {
+    return ListingItem(
+      id: id,
+      title: title,
+      priceInr: priceInr,
+      isNegotiable: isNegotiable,
+      condition: condition,
+      categoryId: categoryId,
+      postedAgo: postedAgo,
+      sellerFirstName: sellerFirstName,
+      isJustListed: isJustListed,
+      photoIcon: photoIcon,
+      photoBgColor: photoBgColor,
+      photoAccentColor: photoAccentColor,
+      description: description,
+      meetupSpot: meetupSpot,
+      photoPaths: photoPaths,
+      isOwnedByMe: isOwnedByMe,
+      isSold: isSold ?? this.isSold,
+    );
+  }
 }
 
 /// Public "Wanted" request model.

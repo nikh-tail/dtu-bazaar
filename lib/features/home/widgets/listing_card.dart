@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -22,6 +24,7 @@ class ListingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final hasFilePhoto = item.photoPaths.isNotEmpty;
 
     return TactilePressWrapper(
       onTap: onTap,
@@ -42,7 +45,6 @@ class ListingCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Photo placeholder area with condition pill & heart button
             Expanded(
               child: Stack(
                 fit: StackFit.expand,
@@ -53,13 +55,26 @@ class ListingCard extends StatelessWidget {
                       color: item.photoBgColor,
                       borderRadius: BorderRadius.circular(13),
                     ),
-                    child: Center(
-                      child: Icon(
-                        item.photoIcon,
-                        size: 40,
-                        color: item.photoAccentColor,
-                      ),
-                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: hasFilePhoto
+                        ? Image.file(
+                            File(item.photoPaths.first),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Center(
+                              child: Icon(
+                                item.photoIcon,
+                                size: 40,
+                                color: item.photoAccentColor,
+                              ),
+                            ),
+                          )
+                        : Center(
+                            child: Icon(
+                              item.photoIcon,
+                              size: 40,
+                              color: item.photoAccentColor,
+                            ),
+                          ),
                   ),
                   Positioned(
                     top: 12,
@@ -70,14 +85,22 @@ class ListingCard extends StatelessWidget {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: item.isSold
+                            ? AppColors.textPrimary
+                            : AppColors.surface,
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(
+                          color: item.isSold
+                              ? AppColors.textPrimary
+                              : AppColors.border,
+                        ),
                       ),
                       child: Text(
-                        item.condition,
+                        item.isSold ? 'SOLD' : item.condition,
                         style: textTheme.labelSmall?.copyWith(
-                          color: AppColors.textPrimary,
+                          color: item.isSold
+                              ? AppColors.white
+                              : AppColors.textPrimary,
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                         ),
@@ -116,7 +139,6 @@ class ListingCard extends StatelessWidget {
                 ],
               ),
             ),
-            // Price, title, time
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
               child: Column(

@@ -11,7 +11,10 @@ class HomeProvider extends ChangeNotifier {
   String? _selectedCategoryId;
   HomeFilter? _selectedFilter;
   bool _isLoading = false;
+  final List<ListingItem> _listings =
+      List<ListingItem>.from(SampleMarketplaceData.listings);
   final Set<String> _savedIds = <String>{};
+  final Map<String, String> _reportedReasons = <String, String>{};
 
   int get selectedTabIndex => _selectedTabIndex;
   String get searchQuery => _searchQuery;
@@ -30,9 +33,16 @@ class HomeProvider extends ChangeNotifier {
       _selectedCategoryId != null ||
       _selectedFilter != null;
 
+  ListingItem? findListingById(String id) {
+    for (final item in _listings) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
   List<ListingItem> get filteredListings {
     final query = _searchQuery.trim().toLowerCase();
-    return SampleMarketplaceData.listings.where((item) {
+    return _listings.where((item) {
       if (_selectedCategoryId != null &&
           item.categoryId != _selectedCategoryId) {
         return false;
@@ -57,12 +67,11 @@ class HomeProvider extends ChangeNotifier {
   }
 
   List<ListingItem> get savedListings {
-    return SampleMarketplaceData.listings
-        .where((item) => _savedIds.contains(item.id))
-        .toList();
+    return _listings.where((item) => _savedIds.contains(item.id)).toList();
   }
 
   bool isSaved(String listingId) => _savedIds.contains(listingId);
+  bool isReported(String listingId) => _reportedReasons.containsKey(listingId);
 
   void selectTab(int index) {
     if (_selectedTabIndex == index) return;
@@ -98,6 +107,23 @@ class HomeProvider extends ChangeNotifier {
     if (!_savedIds.remove(listingId)) {
       _savedIds.add(listingId);
     }
+    notifyListeners();
+  }
+
+  void addListing(ListingItem item) {
+    _listings.insert(0, item);
+    notifyListeners();
+  }
+
+  void markAsSold(String listingId) {
+    final index = _listings.indexWhere((item) => item.id == listingId);
+    if (index == -1) return;
+    _listings[index] = _listings[index].copyWith(isSold: true);
+    notifyListeners();
+  }
+
+  void reportListing(String listingId, String reason) {
+    _reportedReasons[listingId] = reason;
     notifyListeners();
   }
 

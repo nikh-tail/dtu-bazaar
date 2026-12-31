@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/tactile_press_wrapper.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../listing/screens/listing_detail_screen.dart';
 import '../models/marketplace_models.dart';
 import '../providers/home_provider.dart';
 import '../widgets/home_skeleton.dart';
@@ -539,8 +540,11 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
                                   item: item,
                                   isSaved: home.isSaved(item.id),
                                   onToggleSave: () => home.toggleSaved(item.id),
-                                  onTap: () => _showSnack(
-                                    '${item.title} • ${item.priceLabel} (by ${item.sellerFirstName})',
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          ListingDetailScreen(item: item),
+                                    ),
                                   ),
                                 );
                               },
