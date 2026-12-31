@@ -20,6 +20,15 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// Work around AGP 9.1.1 lint crash inside third-party plugins (e.g. image_picker_android).
+subprojects {
+    tasks.configureEach {
+        if (name.contains("lintVital")) {
+            enabled = false
+        }
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
